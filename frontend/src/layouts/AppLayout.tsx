@@ -7,6 +7,7 @@ import {
   PenLine,
   Plus,
   Shirt,
+  ShoppingBag,
   Sparkles,
   UserRound,
   X,
@@ -99,6 +100,15 @@ export function AppLayout() {
           >
             <PenLine aria-hidden="true" size={17} strokeWidth={1.7} />
             Outfit builder
+          </Link>
+          <Link
+            aria-current={location.pathname === '/shopping' ? 'page' : undefined}
+            className={`sidebar-link${location.pathname === '/shopping' ? ' is-current' : ''}`}
+            onClick={closeNavigation}
+            to="/shopping"
+          >
+            <ShoppingBag aria-hidden="true" size={17} strokeWidth={1.7} />
+            Shop missing pieces
           </Link>
           {navigation.map(({ label, href, icon: Icon }, index) => (
             <a

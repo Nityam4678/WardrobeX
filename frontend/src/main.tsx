@@ -14,6 +14,7 @@ import { OutfitsPage } from './pages/OutfitsPage.tsx'
 import { ProfilePage } from './pages/ProfilePage.tsx'
 import { RegisterPage } from './pages/RegisterPage.tsx'
 import { ResetPasswordPage } from './pages/ResetPasswordPage.tsx'
+import { ShoppingPage } from './pages/ShoppingPage.tsx'
 import { WardrobePage } from './pages/WardrobePage.tsx'
 
 const queryClient = new QueryClient({
@@ -62,6 +63,9 @@ createRoot(document.getElementById('root')!).render(
               <Route element={<AppLayout />} path="/outfits">
                 <Route element={<OutfitsPage />} index />
                 <Route element={<OutfitBuilderPage />} path="builder" />
+              </Route>
+              <Route element={<AppLayout />} path="/shopping">
+                <Route element={<ShoppingPage />} index />
               </Route>
             </Route>
             <Route

@@ -37,6 +37,10 @@ const envSchema = z
     GEMINI_API_KEY: optionalValue,
     GEMINI_MODEL: z.string().trim().min(1).default('gemini-2.5-flash'),
     OPENWEATHERMAP_API_KEY: optionalValue,
+    AMAZON_CREATORS_CLIENT_ID: optionalValue,
+    AMAZON_CREATORS_CLIENT_SECRET: optionalValue,
+    AMAZON_CREATORS_PARTNER_TAG: optionalValue,
+    AMAZON_CREATORS_TOKEN_REGION: z.enum(['EU', 'NA', 'FE']).default('EU'),
   })
   .superRefine((value, context) => {
     if (
@@ -102,6 +106,25 @@ const envSchema = z
       })
     }
 
+    const amazonCreatorsSettingsPresent = Boolean(
+      value.AMAZON_CREATORS_CLIENT_ID ||
+      value.AMAZON_CREATORS_CLIENT_SECRET ||
+      value.AMAZON_CREATORS_PARTNER_TAG,
+    )
+    if (
+      amazonCreatorsSettingsPresent &&
+      (!value.AMAZON_CREATORS_CLIENT_ID ||
+        !value.AMAZON_CREATORS_CLIENT_SECRET ||
+        !value.AMAZON_CREATORS_PARTNER_TAG)
+    ) {
+      context.addIssue({
+        code: 'custom',
+        path: ['AMAZON_CREATORS_CLIENT_ID'],
+        message:
+          'AMAZON_CREATORS_CLIENT_ID, AMAZON_CREATORS_CLIENT_SECRET, and AMAZON_CREATORS_PARTNER_TAG must be configured together.',
+      })
+    }
+
     if (value.REFRESH_COOKIE_SAME_SITE === 'none' && value.NODE_ENV !== 'production') {
       context.addIssue({
         code: 'custom',
@@ -117,3 +140,8 @@ export const cloudinaryConfigured = Boolean(
   env.CLOUDINARY_CLOUD_NAME && env.CLOUDINARY_API_KEY && env.CLOUDINARY_API_SECRET,
 )
 export const openWeatherConfigured = Boolean(env.OPENWEATHERMAP_API_KEY)
+export const amazonCreatorsConfigured = Boolean(
+  env.AMAZON_CREATORS_CLIENT_ID &&
+  env.AMAZON_CREATORS_CLIENT_SECRET &&
+  env.AMAZON_CREATORS_PARTNER_TAG,
+)

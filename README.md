@@ -46,6 +46,16 @@ Set `OPENWEATHERMAP_API_KEY` in `backend/.env` to enable live weather. It is opt
 
 `GET /api/weather/current?city={city}` and `GET /api/weather/forecast?city={city}` provide current conditions and a five-day daily forecast. Both endpoints also accept `lat` and `lon` together for a browser-approved location, and require authentication.
 
+## Phase 8: Missing-piece matcher and Shop Your Closet
+
+The protected shopping workspace analyzes selected wardrobe pieces, identifies outfit slots that are missing, and recommends compatible colors and styles deterministically. If a suitable category is already in the user's wardrobe, the app points them back to those pieces before suggesting a purchase. Product listings are fetched only from the Amazon India Creators API; the application does not create sample products, prices, availability, or purchase links.
+
+Configure `AMAZON_CREATORS_CLIENT_ID`, `AMAZON_CREATORS_CLIENT_SECRET`, and `AMAZON_CREATORS_PARTNER_TAG` in `backend/.env` to enable live catalog search. Amazon requires a reviewed and finally accepted Associates account, and its current Creators API onboarding states that an account needs at least 10 qualifying sales in the preceding 30 days. See [Amazon India Creators API onboarding](https://affiliate-program.amazon.in/creatorsapi/docs/en-us/onboarding/register-for-creators-api) and [SearchItems documentation](https://affiliate-program.amazon.in/creatorsapi/docs/en-us/api-reference/operations/search-items). The EU token region is the default for India credentials. The partner tag and credentials remain server-side. Without configuration, outfit-gap analysis still works and the API/UI explicitly report that live products are unavailable.
+
+Amazon catalog results are retained only for up to 23 hours and then excluded from the history endpoint and removed by MongoDB TTL cleanup. Product images are loaded from Amazon's image URLs and are never copied into WardrobeX storage. Product links are taken directly from the API response. The page shows Amazon's required [disclosure](https://affiliate-program.amazon.in/help/node/topic/GPXFHVYZMTGPUMPE), “As an Amazon Associate I earn from qualifying purchases.”
+
+`POST /api/shopping/missing-items` accepts one or more owned `itemIds`, plus optional `brand`, `minPrice`, and `maxPrice` filters in INR. It returns missing slots, closet alternatives, and (when configured) verified live Amazon listings. `GET /api/shopping/recommendations` returns the authenticated user's unexpired shopping-match history. Shopping data is stored separately from clothing inventory and never creates wardrobe items.
+
 ### Authentication endpoints
 
 | Method   | Path                                    | Purpose                                                                                                         |
@@ -75,6 +85,8 @@ Set `OPENWEATHERMAP_API_KEY` in `backend/.env` to enable live weather. It is opt
 | `DELETE` | `/api/outfits/:id`                      | Delete an owned custom outfit.                                                                                  |
 | `GET`    | `/api/weather/current`                  | Read current conditions for a city or a permission-approved coordinate pair.                                    |
 | `GET`    | `/api/weather/forecast`                 | Read a daily forecast for a city or a permission-approved coordinate pair.                                      |
+| `POST`   | `/api/shopping/missing-items`           | Analyze an owned outfit, identify missing slots, and search eligible live catalog listings.                     |
+| `GET`    | `/api/shopping/recommendations`         | Read recent, unexpired shopping matches for the authenticated user.                                             |
 
 ## Requirements
 
@@ -111,29 +123,33 @@ npm run format:check
 
 ## Environment variables
 
-| Variable                      | Application | Purpose                                                                        |
-| ----------------------------- | ----------- | ------------------------------------------------------------------------------ |
-| `VITE_API_BASE_URL`           | Frontend    | API base URL exposed to the browser.                                           |
-| `NODE_ENV`                    | Backend     | Runtime mode.                                                                  |
-| `PORT`                        | Backend     | API listening port.                                                            |
-| `CLIENT_ORIGIN`               | Backend     | Allowed frontend origin for CORS.                                              |
-| `MONGODB_URI`                 | Backend     | Mongoose connection string; defaults to `mongodb://127.0.0.1:27017/wardrobex`. |
-| `JWT_ACCESS_SECRET`           | Backend     | Secret for signing short-lived access tokens (at least 32 characters).         |
-| `JWT_REFRESH_SECRET`          | Backend     | Different secret for refresh tokens (at least 32 characters).                  |
-| `ACCESS_TOKEN_TTL_SECONDS`    | Backend     | Access-token lifetime; defaults to 600 seconds.                                |
-| `REFRESH_TOKEN_TTL_DAYS`      | Backend     | Refresh-token lifetime; defaults to 7 days.                                    |
-| `REFRESH_COOKIE_SAME_SITE`    | Backend     | `strict`, `lax`, or `none`; `none` is allowed only in production HTTPS.        |
-| `SMTP_HOST`                   | Backend     | SMTP host; configure to enable password reset email.                           |
-| `SMTP_PORT`                   | Backend     | SMTP port; defaults to 587.                                                    |
-| `SMTP_SECURE`                 | Backend     | Whether SMTP uses TLS immediately.                                             |
-| `SMTP_USER` / `SMTP_PASSWORD` | Backend     | Optional SMTP credentials, configured together.                                |
-| `SMTP_FROM`                   | Backend     | Sender address for reset emails.                                               |
-| `CLOUDINARY_CLOUD_NAME`       | Backend     | Cloudinary cloud name for clothing image storage.                              |
-| `CLOUDINARY_API_KEY`          | Backend     | Cloudinary API key.                                                            |
-| `CLOUDINARY_API_SECRET`       | Backend     | Cloudinary API secret; keep private and never expose to the frontend.          |
-| `REMOVEBG_API_KEY`            | Backend     | API key for transparent-background processing.                                 |
-| `GEMINI_API_KEY`              | Backend     | Gemini API key for clothing attribute recognition.                             |
-| `GEMINI_MODEL`                | Backend     | Gemini vision model; defaults to `gemini-2.5-flash`.                           |
-| `OPENWEATHERMAP_API_KEY`      | Backend     | Optional OpenWeatherMap key for live current conditions and forecasts.         |
+| Variable                        | Application | Purpose                                                                           |
+| ------------------------------- | ----------- | --------------------------------------------------------------------------------- |
+| `VITE_API_BASE_URL`             | Frontend    | API base URL exposed to the browser.                                              |
+| `NODE_ENV`                      | Backend     | Runtime mode.                                                                     |
+| `PORT`                          | Backend     | API listening port.                                                               |
+| `CLIENT_ORIGIN`                 | Backend     | Allowed frontend origin for CORS.                                                 |
+| `MONGODB_URI`                   | Backend     | Mongoose connection string; defaults to `mongodb://127.0.0.1:27017/wardrobex`.    |
+| `JWT_ACCESS_SECRET`             | Backend     | Secret for signing short-lived access tokens (at least 32 characters).            |
+| `JWT_REFRESH_SECRET`            | Backend     | Different secret for refresh tokens (at least 32 characters).                     |
+| `ACCESS_TOKEN_TTL_SECONDS`      | Backend     | Access-token lifetime; defaults to 600 seconds.                                   |
+| `REFRESH_TOKEN_TTL_DAYS`        | Backend     | Refresh-token lifetime; defaults to 7 days.                                       |
+| `REFRESH_COOKIE_SAME_SITE`      | Backend     | `strict`, `lax`, or `none`; `none` is allowed only in production HTTPS.           |
+| `SMTP_HOST`                     | Backend     | SMTP host; configure to enable password reset email.                              |
+| `SMTP_PORT`                     | Backend     | SMTP port; defaults to 587.                                                       |
+| `SMTP_SECURE`                   | Backend     | Whether SMTP uses TLS immediately.                                                |
+| `SMTP_USER` / `SMTP_PASSWORD`   | Backend     | Optional SMTP credentials, configured together.                                   |
+| `SMTP_FROM`                     | Backend     | Sender address for reset emails.                                                  |
+| `CLOUDINARY_CLOUD_NAME`         | Backend     | Cloudinary cloud name for clothing image storage.                                 |
+| `CLOUDINARY_API_KEY`            | Backend     | Cloudinary API key.                                                               |
+| `CLOUDINARY_API_SECRET`         | Backend     | Cloudinary API secret; keep private and never expose to the frontend.             |
+| `REMOVEBG_API_KEY`              | Backend     | API key for transparent-background processing.                                    |
+| `GEMINI_API_KEY`                | Backend     | Gemini API key for clothing attribute recognition.                                |
+| `GEMINI_MODEL`                  | Backend     | Gemini vision model; defaults to `gemini-2.5-flash`.                              |
+| `OPENWEATHERMAP_API_KEY`        | Backend     | Optional OpenWeatherMap key for live current conditions and forecasts.            |
+| `AMAZON_CREATORS_CLIENT_ID`     | Backend     | Optional Amazon Creators API client ID for live Amazon India catalog search.      |
+| `AMAZON_CREATORS_CLIENT_SECRET` | Backend     | Optional server-only Amazon Creators API secret; never expose it to the frontend. |
+| `AMAZON_CREATORS_PARTNER_TAG`   | Backend     | Amazon Associates partner tag used for India marketplace links.                   |
+| `AMAZON_CREATORS_TOKEN_REGION`  | Backend     | Credential token region (`EU`, `NA`, or `FE`); defaults to `EU` for India.        |
 
 The API waits for MongoDB before listening and exits with an explicit error if it cannot connect. Production requires non-development JWT secrets. Never commit real secrets; local `.env` files are ignored by Git.
