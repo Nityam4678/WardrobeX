@@ -4,6 +4,7 @@ import {
   House,
   LogOut,
   Menu,
+  PenLine,
   Plus,
   Shirt,
   Sparkles,
@@ -89,6 +90,15 @@ export function AppLayout() {
           >
             <Sparkles aria-hidden="true" size={17} strokeWidth={1.7} />
             Outfit ideas
+          </Link>
+          <Link
+            aria-current={location.pathname === '/outfits/builder' ? 'page' : undefined}
+            className={`sidebar-link${location.pathname === '/outfits/builder' ? ' is-current' : ''}`}
+            onClick={closeNavigation}
+            to="/outfits/builder"
+          >
+            <PenLine aria-hidden="true" size={17} strokeWidth={1.7} />
+            Outfit builder
           </Link>
           {navigation.map(({ label, href, icon: Icon }, index) => (
             <a

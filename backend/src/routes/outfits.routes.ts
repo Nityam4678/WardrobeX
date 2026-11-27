@@ -1,6 +1,13 @@
 import rateLimit from 'express-rate-limit'
 import { Router } from 'express'
 import {
+  createCustomOutfit,
+  deleteCustomOutfit,
+  getCustomOutfit,
+  listCustomOutfits,
+  updateCustomOutfit,
+} from '../controllers/customOutfits.controller.js'
+import {
   generateOutfits,
   getOutfitRecommendations,
   markOutfitWorn,
@@ -22,3 +29,8 @@ outfitsRouter.post(
 )
 outfitsRouter.get('/recommendations', getOutfitRecommendations)
 outfitsRouter.post('/recommendations/:id/worn', markOutfitWorn)
+outfitsRouter.get('/', listCustomOutfits)
+outfitsRouter.post('/', createCustomOutfit)
+outfitsRouter.get('/:id', getCustomOutfit)
+outfitsRouter.put('/:id', updateCustomOutfit)
+outfitsRouter.delete('/:id', deleteCustomOutfit)

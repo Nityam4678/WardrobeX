@@ -32,6 +32,12 @@ The outfit engine assembles combinations deterministically from the signed-in us
 
 `POST /api/outfits/generate` accepts an occasion, Celsius temperature, rain probability and humidity percentages, weather condition, and optional color/style/formality/favorite-item preferences. It returns up to five recommendations, including selected wardrobe item snapshots and 0–100 compatibility scores. `GET /api/outfits/recommendations` reads the authenticated user's recent recommendation history.
 
+## Phase 6: Interactive outfit builder
+
+The protected outfit studio lets users drag pieces into top, bottom, outerwear, footwear, and accessories slots, or use touch-friendly add controls on mobile. Pieces can be removed or replaced; a live compatibility score responds to outfit coverage, color harmony, and formality consistency. Saved looks can be named, reopened, edited, and deleted. Every saved outfit is scoped to its owner, and the API verifies wardrobe-item ownership and slot/category compatibility.
+
+Custom outfits use `POST /api/outfits` and `GET /api/outfits` for creation and listing, plus `GET /api/outfits/:id`, `PUT /api/outfits/:id`, and `DELETE /api/outfits/:id` for saved-look management. These routes coexist with the recommendation endpoints under `/api/outfits/generate` and `/api/outfits/recommendations`.
+
 ### Authentication endpoints
 
 | Method   | Path                                    | Purpose                                                                                                         |
@@ -54,6 +60,11 @@ The outfit engine assembles combinations deterministically from the signed-in us
 | `POST`   | `/api/outfits/generate`                 | Generate up to five scored, weather- and occasion-aware outfit recommendations from the owned wardrobe.         |
 | `GET`    | `/api/outfits/recommendations`          | Read recent outfit recommendations for the authenticated user.                                                  |
 | `POST`   | `/api/outfits/recommendations/:id/worn` | Mark an owned recommendation as worn to inform future wear-frequency ranking.                                   |
+| `POST`   | `/api/outfits`                          | Save a custom outfit after validating owner-scoped item references and slot categories.                         |
+| `GET`    | `/api/outfits`                          | List the authenticated user's saved custom outfits.                                                             |
+| `GET`    | `/api/outfits/:id`                      | Read one owned custom outfit.                                                                                   |
+| `PUT`    | `/api/outfits/:id`                      | Update an owned custom outfit and recalculate its compatibility score.                                          |
+| `DELETE` | `/api/outfits/:id`                      | Delete an owned custom outfit.                                                                                  |
 
 ## Requirements
 

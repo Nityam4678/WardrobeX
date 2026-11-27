@@ -9,6 +9,7 @@ import { GuestRoute, ProtectedRoute } from './components/ProtectedRoute.tsx'
 import { AppLayout } from './layouts/AppLayout.tsx'
 import { ForgotPasswordPage } from './pages/ForgotPasswordPage.tsx'
 import { LoginPage } from './pages/LoginPage.tsx'
+import { OutfitBuilderPage } from './pages/OutfitBuilderPage.tsx'
 import { OutfitsPage } from './pages/OutfitsPage.tsx'
 import { ProfilePage } from './pages/ProfilePage.tsx'
 import { RegisterPage } from './pages/RegisterPage.tsx'
@@ -60,6 +61,7 @@ createRoot(document.getElementById('root')!).render(
               </Route>
               <Route element={<AppLayout />} path="/outfits">
                 <Route element={<OutfitsPage />} index />
+                <Route element={<OutfitBuilderPage />} path="builder" />
               </Route>
             </Route>
             <Route

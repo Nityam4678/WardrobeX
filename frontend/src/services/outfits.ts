@@ -63,6 +63,42 @@ export interface OutfitRecommendationsResult {
   recommendations: OutfitRecommendation[]
 }
 
+export const customOutfitSlotNames = [
+  'top',
+  'bottom',
+  'outerwear',
+  'footwear',
+  'accessories',
+] as const
+
+export type CustomOutfitSlotName = (typeof customOutfitSlotNames)[number]
+
+export type CustomOutfitItem = Pick<
+  ClothingItem,
+  'id' | 'name' | 'category' | 'imageUrl' | 'primaryColor' | 'formalityScore'
+>
+
+export type CustomOutfitSlots = Record<CustomOutfitSlotName, CustomOutfitItem | null>
+export type CustomOutfitSlotItemIds = Record<CustomOutfitSlotName, string | null>
+
+export interface CustomOutfit {
+  id: string
+  name: string
+  score: number
+  slots: CustomOutfitSlots
+  createdAt: string
+  updatedAt: string
+}
+
+export interface CustomOutfitInput {
+  name: string
+  slots: CustomOutfitSlotItemIds
+}
+
+export interface CustomOutfitsResult {
+  outfits: CustomOutfit[]
+}
+
 export async function generateOutfits(
   input: OutfitGenerationInput,
 ): Promise<OutfitRecommendationsResult> {
@@ -90,4 +126,33 @@ export async function markOutfitWorn(
     `/outfits/recommendations/${id}/worn`,
   )
   return data.data
+}
+
+export async function getCustomOutfits(): Promise<CustomOutfitsResult> {
+  const { data } = await api.get<ApiResponse<CustomOutfitsResult>>('/outfits')
+  return data.data
+}
+
+export async function getCustomOutfit(id: string): Promise<CustomOutfit> {
+  const { data } = await api.get<ApiResponse<CustomOutfit>>(`/outfits/${id}`)
+  return data.data
+}
+
+export async function createCustomOutfit(
+  input: CustomOutfitInput,
+): Promise<CustomOutfit> {
+  const { data } = await api.post<ApiResponse<CustomOutfit>>('/outfits', input)
+  return data.data
+}
+
+export async function updateCustomOutfit(
+  id: string,
+  input: CustomOutfitInput,
+): Promise<CustomOutfit> {
+  const { data } = await api.put<ApiResponse<CustomOutfit>>(`/outfits/${id}`, input)
+  return data.data
+}
+
+export async function deleteCustomOutfit(id: string): Promise<void> {
+  await api.delete(`/outfits/${id}`)
 }
