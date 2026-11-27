@@ -11,6 +11,7 @@ import {
   Wind,
 } from 'lucide-react'
 import { Link } from 'react-router-dom'
+import { WeatherDashboardCard } from '../components/WeatherDashboardCard'
 import {
   generateOutfits,
   getOutfitRecommendations,
@@ -19,6 +20,7 @@ import {
   type OutfitGenerationInput,
   type OutfitRecommendation,
   type OutfitRecommendationsResult,
+  type OutfitWeather,
 } from '../services/outfits'
 import { getWardrobe } from '../services/wardrobe'
 import { getApiErrorMessage } from '../utils/apiError'
@@ -53,6 +55,7 @@ export function OutfitsPage() {
   const [rainProbability, setRainProbability] = useState('')
   const [humidity, setHumidity] = useState('')
   const [condition, setCondition] = useState('Clear')
+  const [weatherSource, setWeatherSource] = useState<string | null>(null)
   const [preferredColors, setPreferredColors] = useState('')
   const [preferredStyle, setPreferredStyle] = useState('')
   const [formality, setFormality] = useState('')
@@ -136,6 +139,14 @@ export function OutfitsPage() {
     generateMutation.mutate(input)
   }
 
+  function applyWeather(weather: OutfitWeather, location: string) {
+    setTemperature(String(weather.temperatureC))
+    setRainProbability(String(weather.rainProbability))
+    setHumidity(String(weather.humidity))
+    setCondition(weather.condition)
+    setWeatherSource(location)
+  }
+
   const wardrobeItems = wardrobeQuery.data?.items ?? []
   const noWardrobeItems = wardrobeQuery.isSuccess && wardrobeItems.length === 0
 
@@ -164,6 +175,8 @@ export function OutfitsPage() {
           </div>
           <span className="brief-step">01 / 02</span>
         </div>
+
+        <WeatherDashboardCard onApplyWeather={applyWeather} />
 
         {noWardrobeItems ? (
           <div className="outfits-empty-wardrobe">
@@ -195,7 +208,12 @@ export function OutfitsPage() {
                 </select>
               </label>
               <div className="outfit-field-label">
-                Today’s weather <small>Enter the local forecast</small>
+                Today’s weather
+                <small>
+                  {weatherSource
+                    ? `Filled from ${weatherSource}`
+                    : 'Use live weather or enter it manually'}
+                </small>
               </div>
               <div className="outfit-weather-fields">
                 <label>
@@ -205,7 +223,10 @@ export function OutfitsPage() {
                   <input
                     max={60}
                     min={-50}
-                    onChange={(event) => setTemperature(event.target.value)}
+                    onChange={(event) => {
+                      setTemperature(event.target.value)
+                      setWeatherSource(null)
+                    }}
                     placeholder="18"
                     required
                     type="number"
@@ -220,7 +241,10 @@ export function OutfitsPage() {
                   <input
                     max={100}
                     min={0}
-                    onChange={(event) => setRainProbability(event.target.value)}
+                    onChange={(event) => {
+                      setRainProbability(event.target.value)
+                      setWeatherSource(null)
+                    }}
                     placeholder="10"
                     required
                     type="number"
@@ -235,7 +259,10 @@ export function OutfitsPage() {
                   <input
                     max={100}
                     min={0}
-                    onChange={(event) => setHumidity(event.target.value)}
+                    onChange={(event) => {
+                      setHumidity(event.target.value)
+                      setWeatherSource(null)
+                    }}
                     placeholder="45"
                     required
                     type="number"
@@ -246,14 +273,16 @@ export function OutfitsPage() {
               </div>
               <label>
                 Weather condition
-                <select
-                  onChange={(event) => setCondition(event.target.value)}
+                <input
+                  maxLength={40}
+                  onChange={(event) => {
+                    setCondition(event.target.value)
+                    setWeatherSource(null)
+                  }}
+                  placeholder="e.g. Clear, Light rain"
+                  required
                   value={condition}
-                >
-                  {['Clear', 'Cloudy', 'Rain', 'Storm', 'Snow', 'Windy'].map((value) => (
-                    <option key={value}>{value}</option>
-                  ))}
-                </select>
+                />
               </label>
             </div>
 

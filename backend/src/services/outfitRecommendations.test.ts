@@ -125,7 +125,7 @@ describe('deterministic outfit recommendation engine', () => {
     expect(recommendations[0]?.items.some((item) => item.id === favoriteId)).toBe(true)
   })
 
-  it('adds a layer for cold weather and filters suede footwear in the rain', () => {
+  it('adds a layer for cold weather and filters rain-sensitive fabrics in the rain', () => {
     const coldWeatherRequest = outfitGenerationSchema.parse({
       ...request,
       weather: {
@@ -158,14 +158,15 @@ describe('deterministic outfit recommendation engine', () => {
       ...request,
       weather: {
         temperatureC: 21,
-        rainProbability: 80,
+        rainProbability: 25,
         humidity: 60,
-        condition: 'Rain',
+        condition: 'Drizzle',
       },
     })
     const rainyWardrobe = basicWardrobe().map((item) =>
       item.id === 'shoe-1' ? { ...item, fabric: 'Suede' } : item,
     )
+    rainyWardrobe.push(garment('silk-top', 'Shirts', 'White', { fabric: 'Silk' }))
     const rainyRecommendations = generateOutfitRecommendations(
       rainyWardrobe,
       rainyRequest,
@@ -177,6 +178,46 @@ describe('deterministic outfit recommendation engine', () => {
         recommendation.items.every((item) => item.id !== 'shoe-1'),
       ),
     ).toBe(true)
+    expect(
+      rainyRecommendations.every((recommendation) =>
+        recommendation.items.every((item) => item.id !== 'silk-top'),
+      ),
+    ).toBe(true)
+  })
+
+  it('prefers recorded breathable fabrics during hot weather', () => {
+    const hotWeatherRequest = outfitGenerationSchema.parse({
+      ...request,
+      weather: {
+        temperatureC: 32,
+        rainProbability: 5,
+        humidity: 75,
+        condition: 'Clear',
+      },
+    })
+    const unrecordedFabrics = generateOutfitRecommendations(
+      basicWardrobe(),
+      hotWeatherRequest,
+      new Map(),
+      new Set(),
+    )
+    const breathableWardrobe = basicWardrobe().map((item) => ({
+      ...item,
+      fabric: 'Cotton',
+    }))
+    const breathableRecommendations = generateOutfitRecommendations(
+      breathableWardrobe,
+      hotWeatherRequest,
+      new Map(),
+      new Set(),
+    )
+
+    expect(breathableRecommendations[0]?.score).toBeGreaterThan(
+      unrecordedFabrics[0]?.score ?? 0,
+    )
+    expect(breathableRecommendations[0]?.weatherSuitability).toContain(
+      'Breathable fabrics are included',
+    )
   })
 
   it('prefers less-worn pieces and avoids recently recommended signatures', () => {

@@ -10,6 +10,7 @@ import { healthRouter } from './routes/health.routes.js'
 import { outfitsRouter } from './routes/outfits.routes.js'
 import { usersRouter } from './routes/users.routes.js'
 import { wardrobeRouter } from './routes/wardrobe.routes.js'
+import { weatherRouter } from './routes/weather.routes.js'
 
 export const app = express()
 
@@ -31,4 +32,5 @@ app.use('/api/auth', authRouter)
 app.use('/api/users', usersRouter)
 app.use('/api/wardrobe', wardrobeRouter)
 app.use('/api/outfits', outfitsRouter)
+app.use('/api/weather', weatherRouter)
 app.use(errorHandler)

@@ -38,6 +38,14 @@ The protected outfit studio lets users drag pieces into top, bottom, outerwear, 
 
 Custom outfits use `POST /api/outfits` and `GET /api/outfits` for creation and listing, plus `GET /api/outfits/:id`, `PUT /api/outfits/:id`, and `DELETE /api/outfits/:id` for saved-look management. These routes coexist with the recommendation endpoints under `/api/outfits/generate` and `/api/outfits/recommendations`.
 
+## Phase 7: Weather-aware outfit recommendations
+
+The outfit brief includes a live weather dashboard backed by OpenWeatherMap. Users can search for a city or explicitly request browser location permission; location is never accessed automatically. The dashboard shows current conditions and a daily forecast, and users can apply current or future-day weather to the recommendation form. Recommendations favor layers in cold weather, breathable recorded fabrics in hot weather, and avoid explicitly recorded rain-sensitive fabrics in rainy conditions.
+
+Set `OPENWEATHERMAP_API_KEY` in `backend/.env` to enable live weather. It is optional for startup; if the provider is unavailable, the dashboard explains the issue and the existing manual temperature, rain, humidity, and condition inputs remain usable.
+
+`GET /api/weather/current?city={city}` and `GET /api/weather/forecast?city={city}` provide current conditions and a five-day daily forecast. Both endpoints also accept `lat` and `lon` together for a browser-approved location, and require authentication.
+
 ### Authentication endpoints
 
 | Method   | Path                                    | Purpose                                                                                                         |
@@ -65,6 +73,8 @@ Custom outfits use `POST /api/outfits` and `GET /api/outfits` for creation and l
 | `GET`    | `/api/outfits/:id`                      | Read one owned custom outfit.                                                                                   |
 | `PUT`    | `/api/outfits/:id`                      | Update an owned custom outfit and recalculate its compatibility score.                                          |
 | `DELETE` | `/api/outfits/:id`                      | Delete an owned custom outfit.                                                                                  |
+| `GET`    | `/api/weather/current`                  | Read current conditions for a city or a permission-approved coordinate pair.                                    |
+| `GET`    | `/api/weather/forecast`                 | Read a daily forecast for a city or a permission-approved coordinate pair.                                      |
 
 ## Requirements
 
@@ -124,5 +134,6 @@ npm run format:check
 | `REMOVEBG_API_KEY`            | Backend     | API key for transparent-background processing.                                 |
 | `GEMINI_API_KEY`              | Backend     | Gemini API key for clothing attribute recognition.                             |
 | `GEMINI_MODEL`                | Backend     | Gemini vision model; defaults to `gemini-2.5-flash`.                           |
+| `OPENWEATHERMAP_API_KEY`      | Backend     | Optional OpenWeatherMap key for live current conditions and forecasts.         |
 
 The API waits for MongoDB before listening and exits with an explicit error if it cannot connect. Production requires non-development JWT secrets. Never commit real secrets; local `.env` files are ignored by Git.

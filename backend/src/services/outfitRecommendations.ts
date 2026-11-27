@@ -66,6 +66,10 @@ const topCategories = new Set([
 const bottomCategories = new Set(['Trousers', 'Jeans'])
 const footwearCategories = new Set(['Shoes', 'Sneakers'])
 const layerCategories = new Set(['Jackets', 'Hoodies', 'Sweaters'])
+const rainSensitiveFabricPattern = /\b(suede|silk|velvet)\b/i
+const breathableFabricPattern =
+  /\b(cotton|linen|hemp|rayon|viscose|modal|lyocell|bamboo)\b/i
+const insulatingFabricPattern = /\b(wool|fleece|down|cashmere|thermal)\b/i
 const neutralColorPattern =
   /\b(black|white|grey|gray|charcoal|silver|ivory|cream|beige|tan|camel|brown|taupe|khaki)\b/
 const colorHues: Array<{ hue: number; pattern: RegExp }> = [
@@ -303,10 +307,12 @@ function isWeatherAppropriate(
   if (!matchesSeason(garment, season)) return false
   const rainy =
     request.weather.rainProbability >= 75 ||
-    /rain|storm|thunder/i.test(request.weather.condition)
-  const isSuedeFootwear =
-    footwearCategories.has(garment.category) && /suede/i.test(garment.fabric)
-  return !(rainy && isSuedeFootwear)
+    /drizzle|rain|storm|thunder/i.test(request.weather.condition)
+  const rainSensitiveFabric = rainSensitiveFabricPattern.test(garment.fabric.trim())
+  const isWaterResistant = /waterproof|water-resistant|water resistant|rainproof/i.test(
+    garment.tags.join(' '),
+  )
+  return !(rainy && rainSensitiveFabric && !isWaterResistant)
 }
 
 function warmthScore(
@@ -324,7 +330,16 @@ function warmthScore(
 
   if (temperature <= 10) score += hasLayer ? 10 : -14
   else if (temperature <= 16) score += hasLayer ? 6 : -5
-  else if (temperature >= 28) score -= hasLayer ? 8 : 0
+  else if (temperature >= 28) {
+    score -= hasLayer ? 8 : 0
+    const breathablePieces = garments.filter((garment) =>
+      breathableFabricPattern.test(garment.fabric),
+    ).length
+    const insulatingPieces = garments.filter((garment) =>
+      insulatingFabricPattern.test(garment.fabric),
+    ).length
+    score += Math.min(7, breathablePieces * 2) - Math.min(6, insulatingPieces * 2)
+  }
   if (request.weather.humidity >= 80 && heavyLayer) score -= 4
   if (request.weather.rainProbability >= 60) {
     const waterResistant = garments.some((garment) =>
@@ -404,6 +419,14 @@ function buildSuitabilityText(
       : ' No warm layer is available in this outfit; add one if you feel cold.'
   } else if (temperature >= 28 && hasLayer) {
     weatherText += ' Consider leaving the extra layer off if the day feels hot.'
+  }
+  if (temperature >= 28) {
+    const breathablePieces = garments.filter((garment) =>
+      breathableFabricPattern.test(garment.fabric),
+    ).length
+    weatherText += breathablePieces
+      ? ' Breathable fabrics are included for the warmer conditions.'
+      : ' Fabric breathability is not recorded for these pieces.'
   }
   if (rain >= 60) {
     const waterResistant = garments.some((garment) =>
@@ -538,7 +561,7 @@ export function generateOutfitRecommendations(
   const shouldLayer =
     request.weather.temperatureC <= 16 ||
     (request.weather.rainProbability >= 50 &&
-      /rain|storm|thunder/i.test(request.weather.condition))
+      /drizzle|rain|storm|thunder/i.test(request.weather.condition))
   const layerChoices: Array<RecommendationGarment | undefined> = shouldLayer
     ? layers.length > 0
       ? [undefined, ...layers.slice(0, 2)]

@@ -36,6 +36,7 @@ const envSchema = z
     REMOVEBG_API_KEY: optionalValue,
     GEMINI_API_KEY: optionalValue,
     GEMINI_MODEL: z.string().trim().min(1).default('gemini-2.5-flash'),
+    OPENWEATHERMAP_API_KEY: optionalValue,
   })
   .superRefine((value, context) => {
     if (
@@ -115,3 +116,4 @@ export const smtpConfigured = Boolean(env.SMTP_HOST && env.SMTP_FROM)
 export const cloudinaryConfigured = Boolean(
   env.CLOUDINARY_CLOUD_NAME && env.CLOUDINARY_API_KEY && env.CLOUDINARY_API_SECRET,
 )
+export const openWeatherConfigured = Boolean(env.OPENWEATHERMAP_API_KEY)
