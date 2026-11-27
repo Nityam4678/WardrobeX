@@ -4,12 +4,13 @@ import {
   House,
   LogOut,
   Menu,
+  Plus,
   Shirt,
   Sparkles,
   UserRound,
   X,
 } from 'lucide-react'
-import { Link, Outlet, useNavigate } from 'react-router-dom'
+import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { logout } from '../services/auth'
 import { useAuthStore } from '../store/authStore'
 import { getApiErrorMessage } from '../utils/apiError'
@@ -17,7 +18,6 @@ import './AppLayout.css'
 
 const navigation = [
   { label: 'Overview', href: '#top', icon: House },
-  { label: 'Your edit', href: '#preview', icon: Shirt },
   { label: 'The approach', href: '#approach', icon: Sparkles },
 ]
 
@@ -27,6 +27,7 @@ export function AppLayout() {
   const user = useAuthStore((state) => state.user)
   const clearSession = useAuthStore((state) => state.clearSession)
   const navigate = useNavigate()
+  const location = useLocation()
 
   function closeNavigation() {
     setIsNavigationOpen(false)
@@ -71,10 +72,19 @@ export function AppLayout() {
         </a>
         <p className="sidebar-caption">YOUR SPACE</p>
         <nav aria-label="Workspace navigation" className="sidebar-nav">
+          <Link
+            aria-current={location.pathname === '/wardrobe' ? 'page' : undefined}
+            className={`sidebar-link${location.pathname === '/wardrobe' ? ' is-current' : ''}`}
+            onClick={closeNavigation}
+            to="/wardrobe"
+          >
+            <Shirt aria-hidden="true" size={17} strokeWidth={1.7} />
+            My wardrobe
+          </Link>
           {navigation.map(({ label, href, icon: Icon }, index) => (
             <a
-              aria-current={index === 0 ? 'page' : undefined}
-              className={`sidebar-link${index === 0 ? ' is-current' : ''}`}
+              aria-current={location.pathname === '/' && index === 0 ? 'page' : undefined}
+              className={`sidebar-link${location.pathname === '/' && index === 0 ? ' is-current' : ''}`}
               href={href}
               key={label}
               onClick={closeNavigation}
@@ -140,9 +150,14 @@ export function AppLayout() {
           </button>
           <span className="navbar-context">A little more you, every day</span>
           {user ? (
-            <Link className="navbar-link" to="/profile">
-              {user.name} <ArrowUpRight aria-hidden="true" size={14} />
-            </Link>
+            <div className="navbar-actions">
+              <Link className="navbar-wardrobe-link" to="/wardrobe">
+                <Plus aria-hidden="true" size={14} /> Add a piece
+              </Link>
+              <Link className="navbar-link" to="/profile">
+                {user.name} <ArrowUpRight aria-hidden="true" size={14} />
+              </Link>
+            </div>
           ) : (
             <Link className="navbar-link" to="/register">
               Create an account <ArrowUpRight aria-hidden="true" size={14} />

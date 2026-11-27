@@ -12,6 +12,7 @@ import { LoginPage } from './pages/LoginPage.tsx'
 import { ProfilePage } from './pages/ProfilePage.tsx'
 import { RegisterPage } from './pages/RegisterPage.tsx'
 import { ResetPasswordPage } from './pages/ResetPasswordPage.tsx'
+import { WardrobePage } from './pages/WardrobePage.tsx'
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -52,6 +53,9 @@ createRoot(document.getElementById('root')!).render(
             <Route element={<ProtectedRoute />}>
               <Route element={<AppLayout />} path="/profile">
                 <Route element={<ProfilePage />} index />
+              </Route>
+              <Route element={<AppLayout />} path="/wardrobe">
+                <Route element={<WardrobePage />} index />
               </Route>
             </Route>
             <Route

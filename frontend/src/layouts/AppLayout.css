@@ -125,6 +125,27 @@
   text-decoration: none;
 }
 
+.navbar-actions {
+  align-items: center;
+  display: flex;
+  gap: 20px;
+}
+
+.navbar-wardrobe-link {
+  align-items: center;
+  border: 1px solid #d9d4c9;
+  color: var(--ink);
+  display: inline-flex;
+  font-size: 9px;
+  gap: 6px;
+  padding: 8px 11px;
+  text-decoration: none;
+}
+
+.navbar-wardrobe-link:hover {
+  background: #f2f0e9;
+}
+
 .sidebar-footer {
   color: #99978d;
   font-size: 7px;
@@ -263,6 +284,20 @@
   .navbar-link {
     font-size: 8px;
     margin-left: auto;
+  }
+
+  .navbar-actions {
+    gap: 8px;
+    margin-left: auto;
+  }
+
+  .navbar-wardrobe-link {
+    font-size: 8px;
+    padding: 7px;
+  }
+
+  .navbar-actions .navbar-link {
+    margin-left: 0;
   }
 }
 

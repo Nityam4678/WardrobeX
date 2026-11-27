@@ -30,6 +30,9 @@ const envSchema = z
     SMTP_USER: optionalValue,
     SMTP_PASSWORD: optionalValue,
     SMTP_FROM: optionalValue,
+    CLOUDINARY_CLOUD_NAME: optionalValue,
+    CLOUDINARY_API_KEY: optionalValue,
+    CLOUDINARY_API_SECRET: optionalValue,
   })
   .superRefine((value, context) => {
     if (
@@ -76,6 +79,25 @@ const envSchema = z
       })
     }
 
+    const cloudinarySettingsPresent = Boolean(
+      value.CLOUDINARY_CLOUD_NAME ||
+      value.CLOUDINARY_API_KEY ||
+      value.CLOUDINARY_API_SECRET,
+    )
+    if (
+      cloudinarySettingsPresent &&
+      (!value.CLOUDINARY_CLOUD_NAME ||
+        !value.CLOUDINARY_API_KEY ||
+        !value.CLOUDINARY_API_SECRET)
+    ) {
+      context.addIssue({
+        code: 'custom',
+        path: ['CLOUDINARY_CLOUD_NAME'],
+        message:
+          'CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, and CLOUDINARY_API_SECRET must be configured together.',
+      })
+    }
+
     if (value.REFRESH_COOKIE_SAME_SITE === 'none' && value.NODE_ENV !== 'production') {
       context.addIssue({
         code: 'custom',
@@ -87,3 +109,6 @@ const envSchema = z
 
 export const env = envSchema.parse(process.env)
 export const smtpConfigured = Boolean(env.SMTP_HOST && env.SMTP_FROM)
+export const cloudinaryConfigured = Boolean(
+  env.CLOUDINARY_CLOUD_NAME && env.CLOUDINARY_API_KEY && env.CLOUDINARY_API_SECRET,
+)

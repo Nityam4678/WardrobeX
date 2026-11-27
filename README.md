@@ -14,19 +14,30 @@ The application supports registration, login, logout, session refresh, protected
 
 Password reset requires SMTP configuration. Without it, the forgot-password endpoint responds with `503` and the UI presents the configuration error instead of implying that an email was sent. Configure all SMTP settings in `backend/.env` to enable password reset links.
 
+## Phase 3: Digital wardrobe
+
+The protected wardrobe workspace lets signed-in users upload, search, filter, sort, view, edit, and remove clothing items. Wardrobe results are paginated and scoped to the authenticated account, with collection-wide item and category statistics. Clothing images are uploaded to Cloudinary; the optimized delivery image and original Cloudinary URL are stored with each item.
+
+Configure `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, and `CLOUDINARY_API_SECRET` in `backend/.env` to enable image uploads. They are optional for API startup, but image create/replace/delete operations return an explicit service error until all three values are configured. Uploads accept JPEG, PNG, WebP, or AVIF images up to 8 MB.
+
 ### Authentication endpoints
 
-| Method | Path                        | Purpose                                                 |
-| ------ | --------------------------- | ------------------------------------------------------- |
-| `POST` | `/api/auth/register`        | Create an account and start a session.                  |
-| `POST` | `/api/auth/login`           | Authenticate and start a session.                       |
-| `POST` | `/api/auth/refresh`         | Rotate the refresh cookie and issue a new access token. |
-| `POST` | `/api/auth/logout`          | Revoke the current refresh token and clear its cookie.  |
-| `GET`  | `/api/auth/me`              | Return the authenticated user's profile.                |
-| `POST` | `/api/auth/forgot-password` | Request a reset link (SMTP required).                   |
-| `POST` | `/api/auth/reset-password`  | Set a new password with a one-time reset token.         |
-| `GET`  | `/api/users/profile`        | Read the authenticated user's profile.                  |
-| `PUT`  | `/api/users/profile`        | Update the authenticated user's name.                   |
+| Method   | Path                        | Purpose                                                                                                         |
+| -------- | --------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `POST`   | `/api/auth/register`        | Create an account and start a session.                                                                          |
+| `POST`   | `/api/auth/login`           | Authenticate and start a session.                                                                               |
+| `POST`   | `/api/auth/refresh`         | Rotate the refresh cookie and issue a new access token.                                                         |
+| `POST`   | `/api/auth/logout`          | Revoke the current refresh token and clear its cookie.                                                          |
+| `GET`    | `/api/auth/me`              | Return the authenticated user's profile.                                                                        |
+| `POST`   | `/api/auth/forgot-password` | Request a reset link (SMTP required).                                                                           |
+| `POST`   | `/api/auth/reset-password`  | Set a new password with a one-time reset token.                                                                 |
+| `GET`    | `/api/users/profile`        | Read the authenticated user's profile.                                                                          |
+| `PUT`    | `/api/users/profile`        | Update the authenticated user's name.                                                                           |
+| `POST`   | `/api/wardrobe`             | Create a clothing item with multipart `data` JSON and `image` file fields.                                      |
+| `GET`    | `/api/wardrobe`             | List owned items with `page`, `limit`, `search`, `category`, `color`, `season`, `occasion`, and `sort` filters. |
+| `GET`    | `/api/wardrobe/:id`         | Read one owned clothing item.                                                                                   |
+| `PUT`    | `/api/wardrobe/:id`         | Update item details and optionally replace its image.                                                           |
+| `DELETE` | `/api/wardrobe/:id`         | Remove an owned item and its Cloudinary image.                                                                  |
 
 ## Requirements
 
@@ -80,5 +91,8 @@ npm run format:check
 | `SMTP_SECURE`                 | Backend     | Whether SMTP uses TLS immediately.                                             |
 | `SMTP_USER` / `SMTP_PASSWORD` | Backend     | Optional SMTP credentials, configured together.                                |
 | `SMTP_FROM`                   | Backend     | Sender address for reset emails.                                               |
+| `CLOUDINARY_CLOUD_NAME`       | Backend     | Cloudinary cloud name for clothing image storage.                              |
+| `CLOUDINARY_API_KEY`          | Backend     | Cloudinary API key.                                                            |
+| `CLOUDINARY_API_SECRET`       | Backend     | Cloudinary API secret; keep private and never expose to the frontend.          |
 
 The API waits for MongoDB before listening and exits with an explicit error if it cannot connect. Production requires non-development JWT secrets. Never commit real secrets; local `.env` files are ignored by Git.
