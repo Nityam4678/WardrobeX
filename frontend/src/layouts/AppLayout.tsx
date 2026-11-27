@@ -1,6 +1,18 @@
 import { useState } from 'react'
-import { ArrowUpRight, House, Menu, Shirt, Sparkles, X } from 'lucide-react'
-import { Outlet } from 'react-router-dom'
+import {
+  ArrowUpRight,
+  House,
+  LogOut,
+  Menu,
+  Shirt,
+  Sparkles,
+  UserRound,
+  X,
+} from 'lucide-react'
+import { Link, Outlet, useNavigate } from 'react-router-dom'
+import { logout } from '../services/auth'
+import { useAuthStore } from '../store/authStore'
+import { getApiErrorMessage } from '../utils/apiError'
 import './AppLayout.css'
 
 const navigation = [
@@ -11,9 +23,24 @@ const navigation = [
 
 export function AppLayout() {
   const [isNavigationOpen, setIsNavigationOpen] = useState(false)
+  const [logoutError, setLogoutError] = useState<string | null>(null)
+  const user = useAuthStore((state) => state.user)
+  const clearSession = useAuthStore((state) => state.clearSession)
+  const navigate = useNavigate()
 
   function closeNavigation() {
     setIsNavigationOpen(false)
+  }
+
+  async function handleLogout() {
+    setLogoutError(null)
+    try {
+      await logout()
+      clearSession()
+      navigate('/login', { replace: true })
+    } catch (error) {
+      setLogoutError(getApiErrorMessage(error, 'Unable to sign out. Please try again.'))
+    }
   }
 
   return (
@@ -56,6 +83,17 @@ export function AppLayout() {
               {label}
             </a>
           ))}
+          {user ? (
+            <Link className="sidebar-link" onClick={closeNavigation} to="/profile">
+              <UserRound aria-hidden="true" size={17} strokeWidth={1.7} />
+              Your profile
+            </Link>
+          ) : (
+            <Link className="sidebar-link" onClick={closeNavigation} to="/login">
+              <UserRound aria-hidden="true" size={17} strokeWidth={1.7} />
+              Sign in
+            </Link>
+          )}
         </nav>
         <div className="sidebar-note">
           <span className="sidebar-note-mark" aria-hidden="true">
@@ -65,6 +103,26 @@ export function AppLayout() {
           <a href="#approach" onClick={closeNavigation}>
             Our point of view <ArrowUpRight aria-hidden="true" size={13} />
           </a>
+        </div>
+        <div className="sidebar-session">
+          {logoutError && (
+            <p className="sidebar-error" role="alert">
+              {logoutError}
+            </p>
+          )}
+          {user ? (
+            <>
+              <span className="sidebar-user-name">{user.name}</span>
+              <button className="sidebar-logout" onClick={handleLogout} type="button">
+                <LogOut aria-hidden="true" size={14} />
+                Sign out
+              </button>
+            </>
+          ) : (
+            <Link className="sidebar-signup" onClick={closeNavigation} to="/register">
+              Create your account <ArrowUpRight aria-hidden="true" size={13} />
+            </Link>
+          )}
         </div>
         <div className="sidebar-footer">A MORE CONSIDERED CLOSET.</div>
       </aside>
@@ -81,9 +139,15 @@ export function AppLayout() {
             {isNavigationOpen ? <X size={19} /> : <Menu size={19} />}
           </button>
           <span className="navbar-context">A little more you, every day</span>
-          <a className="navbar-link" href="#preview">
-            Explore your edit <ArrowUpRight aria-hidden="true" size={14} />
-          </a>
+          {user ? (
+            <Link className="navbar-link" to="/profile">
+              {user.name} <ArrowUpRight aria-hidden="true" size={14} />
+            </Link>
+          ) : (
+            <Link className="navbar-link" to="/register">
+              Create an account <ArrowUpRight aria-hidden="true" size={14} />
+            </Link>
+          )}
         </header>
         <Outlet />
       </div>

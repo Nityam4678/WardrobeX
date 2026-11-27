@@ -1,11 +1,89 @@
 import 'dotenv/config'
 import { z } from 'zod'
 
-const envSchema = z.object({
-  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
-  PORT: z.coerce.number().int().positive().default(4000),
-  CLIENT_ORIGIN: z.string().url().default('http://localhost:5173'),
-  MONGODB_URI: z.string().min(1).default('mongodb://127.0.0.1:27017/wardrobex'),
-})
+const optionalValue = z.preprocess(
+  (value: unknown) =>
+    typeof value === 'string' && value.trim() === '' ? undefined : value,
+  z.string().trim().min(1).optional(),
+)
+
+const envSchema = z
+  .object({
+    NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+    PORT: z.coerce.number().int().positive().default(4000),
+    CLIENT_ORIGIN: z.string().url().default('http://localhost:5173'),
+    MONGODB_URI: z.string().min(1).default('mongodb://127.0.0.1:27017/wardrobex'),
+    JWT_ACCESS_SECRET: z
+      .string()
+      .min(32)
+      .default('local-development-access-secret-change-before-deploy'),
+    JWT_REFRESH_SECRET: z
+      .string()
+      .min(32)
+      .default('local-development-refresh-secret-change-before-deploy'),
+    ACCESS_TOKEN_TTL_SECONDS: z.coerce.number().int().positive().default(600),
+    REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().positive().default(7),
+    REFRESH_COOKIE_SAME_SITE: z.enum(['strict', 'lax', 'none']).default('strict'),
+    SMTP_HOST: optionalValue,
+    SMTP_PORT: z.coerce.number().int().positive().default(587),
+    SMTP_SECURE: z.stringbool().default(false),
+    SMTP_USER: optionalValue,
+    SMTP_PASSWORD: optionalValue,
+    SMTP_FROM: optionalValue,
+  })
+  .superRefine((value, context) => {
+    if (
+      value.NODE_ENV === 'production' &&
+      (value.JWT_ACCESS_SECRET.startsWith('local-development-') ||
+        value.JWT_REFRESH_SECRET.startsWith('local-development-') ||
+        value.JWT_ACCESS_SECRET.includes('replace-with') ||
+        value.JWT_REFRESH_SECRET.includes('use-a-different'))
+    ) {
+      context.addIssue({
+        code: 'custom',
+        path: ['JWT_ACCESS_SECRET'],
+        message: 'Production must use unique, non-development JWT secrets.',
+      })
+    }
+
+    if (value.JWT_ACCESS_SECRET === value.JWT_REFRESH_SECRET) {
+      context.addIssue({
+        code: 'custom',
+        path: ['JWT_REFRESH_SECRET'],
+        message: 'Access and refresh token secrets must be different.',
+      })
+    }
+
+    if (
+      (value.SMTP_USER && !value.SMTP_PASSWORD) ||
+      (!value.SMTP_USER && value.SMTP_PASSWORD)
+    ) {
+      context.addIssue({
+        code: 'custom',
+        path: ['SMTP_USER'],
+        message: 'SMTP_USER and SMTP_PASSWORD must be configured together.',
+      })
+    }
+
+    const smtpSettingsPresent = Boolean(
+      value.SMTP_HOST || value.SMTP_FROM || value.SMTP_USER || value.SMTP_PASSWORD,
+    )
+    if (smtpSettingsPresent && (!value.SMTP_HOST || !value.SMTP_FROM)) {
+      context.addIssue({
+        code: 'custom',
+        path: ['SMTP_HOST'],
+        message: 'SMTP_HOST and SMTP_FROM must be configured together.',
+      })
+    }
+
+    if (value.REFRESH_COOKIE_SAME_SITE === 'none' && value.NODE_ENV !== 'production') {
+      context.addIssue({
+        code: 'custom',
+        path: ['REFRESH_COOKIE_SAME_SITE'],
+        message: 'SameSite=None requires production HTTPS cookies.',
+      })
+    }
+  })
 
 export const env = envSchema.parse(process.env)
+export const smtpConfigured = Boolean(env.SMTP_HOST && env.SMTP_FROM)

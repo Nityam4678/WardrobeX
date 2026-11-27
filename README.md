@@ -4,9 +4,29 @@ Wardrobe Digitizer & Shop Your Closet is an AI-powered wardrobe and outfit plann
 
 ## Phase 1: Project foundation
 
-The foundation includes independent frontend and backend applications, shared development/build/lint/format commands, strict TypeScript configuration, a responsive application layout, MongoDB startup connection, environment-variable templates, and an API health endpoint. Product modules and third-party integrations are intentionally not implemented in this phase.
+The foundation includes independent frontend and backend applications, shared development/build/lint/format commands, strict TypeScript configuration, a responsive application layout, MongoDB startup connection, environment-variable templates, and an API health endpoint.
 
 The frontend is organized under `frontend/src` (`components`, `pages`, `layouts`, `hooks`, `services`, `store`, `types`, `utils`); the API follows the same separation under `backend/src` (`config`, `controllers`, `routes`, `models`, `middleware`, `services`, `utils`, `validators`, `types`).
+
+## Phase 2: Authentication and user management
+
+The application supports registration, login, logout, session refresh, protected profile access, profile-name updates, and password reset. Passwords are hashed with bcrypt; access JWTs are short-lived and held only in browser memory. Rotating refresh JWTs are stored in HTTP-only, same-site cookies, while only a SHA-256 hash of the current refresh token is stored for each user. Session-version checks revoke access tokens immediately on logout or password reset. Each account currently has one active refresh session, so signing in on another device replaces the previous session.
+
+Password reset requires SMTP configuration. Without it, the forgot-password endpoint responds with `503` and the UI presents the configuration error instead of implying that an email was sent. Configure all SMTP settings in `backend/.env` to enable password reset links.
+
+### Authentication endpoints
+
+| Method | Path                        | Purpose                                                 |
+| ------ | --------------------------- | ------------------------------------------------------- |
+| `POST` | `/api/auth/register`        | Create an account and start a session.                  |
+| `POST` | `/api/auth/login`           | Authenticate and start a session.                       |
+| `POST` | `/api/auth/refresh`         | Rotate the refresh cookie and issue a new access token. |
+| `POST` | `/api/auth/logout`          | Revoke the current refresh token and clear its cookie.  |
+| `GET`  | `/api/auth/me`              | Return the authenticated user's profile.                |
+| `POST` | `/api/auth/forgot-password` | Request a reset link (SMTP required).                   |
+| `POST` | `/api/auth/reset-password`  | Set a new password with a one-time reset token.         |
+| `GET`  | `/api/users/profile`        | Read the authenticated user's profile.                  |
+| `PUT`  | `/api/users/profile`        | Update the authenticated user's name.                   |
 
 ## Requirements
 
@@ -43,12 +63,22 @@ npm run format:check
 
 ## Environment variables
 
-| Variable            | Application | Purpose                                                                        |
-| ------------------- | ----------- | ------------------------------------------------------------------------------ |
-| `VITE_API_BASE_URL` | Frontend    | API base URL exposed to the browser.                                           |
-| `NODE_ENV`          | Backend     | Runtime mode.                                                                  |
-| `PORT`              | Backend     | API listening port.                                                            |
-| `CLIENT_ORIGIN`     | Backend     | Allowed frontend origin for CORS.                                              |
-| `MONGODB_URI`       | Backend     | Mongoose connection string; defaults to `mongodb://127.0.0.1:27017/wardrobex`. |
+| Variable                      | Application | Purpose                                                                        |
+| ----------------------------- | ----------- | ------------------------------------------------------------------------------ |
+| `VITE_API_BASE_URL`           | Frontend    | API base URL exposed to the browser.                                           |
+| `NODE_ENV`                    | Backend     | Runtime mode.                                                                  |
+| `PORT`                        | Backend     | API listening port.                                                            |
+| `CLIENT_ORIGIN`               | Backend     | Allowed frontend origin for CORS.                                              |
+| `MONGODB_URI`                 | Backend     | Mongoose connection string; defaults to `mongodb://127.0.0.1:27017/wardrobex`. |
+| `JWT_ACCESS_SECRET`           | Backend     | Secret for signing short-lived access tokens (at least 32 characters).         |
+| `JWT_REFRESH_SECRET`          | Backend     | Different secret for refresh tokens (at least 32 characters).                  |
+| `ACCESS_TOKEN_TTL_SECONDS`    | Backend     | Access-token lifetime; defaults to 600 seconds.                                |
+| `REFRESH_TOKEN_TTL_DAYS`      | Backend     | Refresh-token lifetime; defaults to 7 days.                                    |
+| `REFRESH_COOKIE_SAME_SITE`    | Backend     | `strict`, `lax`, or `none`; `none` is allowed only in production HTTPS.        |
+| `SMTP_HOST`                   | Backend     | SMTP host; configure to enable password reset email.                           |
+| `SMTP_PORT`                   | Backend     | SMTP port; defaults to 587.                                                    |
+| `SMTP_SECURE`                 | Backend     | Whether SMTP uses TLS immediately.                                             |
+| `SMTP_USER` / `SMTP_PASSWORD` | Backend     | Optional SMTP credentials, configured together.                                |
+| `SMTP_FROM`                   | Backend     | Sender address for reset emails.                                               |
 
-The API waits for MongoDB before listening and exits with an explicit error if it cannot connect. The health endpoint reports the active database connection state. Add secrets for external integrations only when those integrations are implemented. Never commit real secrets; local `.env` files are ignored by Git.
+The API waits for MongoDB before listening and exits with an explicit error if it cannot connect. Production requires non-development JWT secrets. Never commit real secrets; local `.env` files are ignored by Git.

@@ -4,7 +4,14 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { BrowserRouter, Route, Routes } from 'react-router-dom'
 import './index.css'
 import App from './App.tsx'
+import { AuthInitializer } from './components/AuthInitializer.tsx'
+import { GuestRoute, ProtectedRoute } from './components/ProtectedRoute.tsx'
 import { AppLayout } from './layouts/AppLayout.tsx'
+import { ForgotPasswordPage } from './pages/ForgotPasswordPage.tsx'
+import { LoginPage } from './pages/LoginPage.tsx'
+import { ProfilePage } from './pages/ProfilePage.tsx'
+import { RegisterPage } from './pages/RegisterPage.tsx'
+import { ResetPasswordPage } from './pages/ResetPasswordPage.tsx'
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -19,20 +26,45 @@ createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
       <BrowserRouter>
-        <Routes>
-          <Route element={<AppLayout />} path="/">
-            <Route element={<App />} index />
-          </Route>
-          <Route
-            element={
-              <main className="not-found">
-                <h1>Page not found</h1>
-                <a href="/">Return to WardrobeX</a>
-              </main>
-            }
-            path="*"
-          />
-        </Routes>
+        <AuthInitializer>
+          <Routes>
+            <Route element={<AppLayout />} path="/">
+              <Route element={<App />} index />
+            </Route>
+            <Route
+              element={
+                <GuestRoute>
+                  <LoginPage />
+                </GuestRoute>
+              }
+              path="/login"
+            />
+            <Route
+              element={
+                <GuestRoute>
+                  <RegisterPage />
+                </GuestRoute>
+              }
+              path="/register"
+            />
+            <Route element={<ForgotPasswordPage />} path="/forgot-password" />
+            <Route element={<ResetPasswordPage />} path="/reset-password" />
+            <Route element={<ProtectedRoute />}>
+              <Route element={<AppLayout />} path="/profile">
+                <Route element={<ProfilePage />} index />
+              </Route>
+            </Route>
+            <Route
+              element={
+                <main className="not-found">
+                  <h1>Page not found</h1>
+                  <a href="/">Return to WardrobeX</a>
+                </main>
+              }
+              path="*"
+            />
+          </Routes>
+        </AuthInitializer>
       </BrowserRouter>
     </QueryClientProvider>
   </StrictMode>,
