@@ -1,0 +1,53 @@
+@import 'tailwindcss';
+
+:root {
+  --ink: #383b33;
+  --muted: #77776d;
+  --line: #e5e2da;
+  --serif: 'Iowan Old Style', 'Baskerville Old Face', 'Times New Roman', serif;
+  color: var(--ink);
+  background: #faf9f6;
+  font-family: 'Avenir Next', Avenir, 'Segoe UI', sans-serif;
+  font-synthesis: none;
+  font-optical-sizing: auto;
+  font-weight: 400;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  scroll-behavior: smooth;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+  min-height: 100vh;
+}
+
+.not-found {
+  padding: 60px 0;
+}
+
+.not-found h1 {
+  font-family: var(--serif);
+  font-size: 38px;
+  font-weight: 400;
+}
+
+.not-found a {
+  color: var(--ink);
+  font-size: 12px;
+}
+
+a:focus-visible {
+  outline: 2px solid #9a8066;
+  outline-offset: 4px;
+}
+
+::selection {
+  background: #d8caba;
+  color: var(--ink);
+}

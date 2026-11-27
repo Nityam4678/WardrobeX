@@ -1,0 +1,6 @@
+node_modules/
+**/node_modules/
+**/dist/
+coverage/
+package-lock.json
+.tsupgrader/runtime-validation/standalone-result.json
