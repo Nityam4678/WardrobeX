@@ -36,8 +36,12 @@ export interface ClothingItem {
   fabric: string
   pattern: string
   season: (typeof clothingSeasons)[number]
+  suitableSeasons: string[]
   formality: string
+  formalityScore: number
+  style: string
   suitableOccasions: string[]
+  description: string
   tags: string[]
   createdAt: string
   updatedAt: string
@@ -69,18 +73,63 @@ export interface ClothingItemInput {
   fabric: string
   pattern: string
   season: string
+  suitableSeasons: string[]
   formality: string
+  formalityScore: number
+  style: string
   suitableOccasions: string[]
+  description: string
   tags: string[]
-  image: File | null
+  image?: File | null
 }
 
-function toFormData(input: ClothingItemInput): FormData {
+export interface ClothingAnalysis {
+  analysisId: string
+  originalImageUrl: string
+  processedImageUrl: string
+  attributes: {
+    category: ClothingItem['category']
+    subCategory: string
+    primaryColor: string
+    secondaryColors: string[]
+    fabric: string | null
+    fabricConfidence: 'low' | 'medium'
+    pattern: string
+    style: string
+    formalityScore: number
+    seasons: string[]
+    occasions: string[]
+    description: string
+    confidence: number
+    uncertainFields: string[]
+  }
+}
+
+export interface SaveAnalyzedClothingInput {
+  analysisId: string
+  itemId?: string
+  data: Omit<ClothingItemInput, 'image'>
+}
+
+export async function analyzeClothing(
+  image: File,
+  onUploadProgress: (progress: number) => void,
+): Promise<ClothingAnalysis> {
   const formData = new FormData()
-  const { image, ...details } = input
-  formData.append('data', JSON.stringify(details))
-  if (image) formData.append('image', image)
-  return formData
+  formData.append('image', image)
+  const { data } = await api.post<ApiResponse<ClothingAnalysis>>(
+    '/ai/analyze-clothing',
+    formData,
+    {
+      headers: { 'Content-Type': 'multipart/form-data' },
+      onUploadProgress: (event) => {
+        if (event.total) {
+          onUploadProgress(Math.round((event.loaded / event.total) * 35))
+        }
+      },
+    },
+  )
+  return data.data
 }
 
 export async function getWardrobe(query: WardrobeQuery): Promise<WardrobeResult> {
@@ -95,14 +144,10 @@ export async function getClothingItem(id: string): Promise<ClothingItem> {
   return data.data
 }
 
-export async function createClothingItem(
-  input: ClothingItemInput,
+export async function saveAnalyzedClothingItem(
+  input: SaveAnalyzedClothingInput,
 ): Promise<ClothingItem> {
-  const { data } = await api.post<ApiResponse<ClothingItem>>(
-    '/wardrobe',
-    toFormData(input),
-    { headers: { 'Content-Type': 'multipart/form-data' } },
-  )
+  const { data } = await api.post<ApiResponse<ClothingItem>>('/wardrobe/upload', input)
   return data.data
 }
 
@@ -110,11 +155,9 @@ export async function updateClothingItem(
   id: string,
   input: ClothingItemInput,
 ): Promise<ClothingItem> {
-  const { data } = await api.put<ApiResponse<ClothingItem>>(
-    `/wardrobe/${id}`,
-    toFormData(input),
-    { headers: { 'Content-Type': 'multipart/form-data' } },
-  )
+  const details = { ...input }
+  delete details.image
+  const { data } = await api.put<ApiResponse<ClothingItem>>(`/wardrobe/${id}`, details)
   return data.data
 }
 

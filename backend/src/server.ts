@@ -2,9 +2,11 @@ import mongoose from 'mongoose'
 import { app } from './app.js'
 import { env } from './config/env.js'
 import { connectDatabase } from './config/database.js'
+import { scheduleExpiredClothingAnalysisCleanup } from './services/clothingRecognition.js'
 
 async function startServer() {
   await connectDatabase(env.MONGODB_URI)
+  scheduleExpiredClothingAnalysisCleanup()
   const server = app.listen(env.PORT, () => {
     console.info(`WardrobeX API listening on http://localhost:${env.PORT}`)
   })

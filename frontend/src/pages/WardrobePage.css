@@ -770,6 +770,57 @@
   position: relative;
 }
 
+.wardrobe-analyze-button {
+  align-items: center;
+  background: #e8e4da;
+  border: 0;
+  color: #55564e;
+  cursor: pointer;
+  display: flex;
+  font: inherit;
+  font-size: 9px;
+  gap: 7px;
+  justify-content: center;
+  margin-top: 12px;
+  min-height: 36px;
+  width: 100%;
+}
+
+.wardrobe-analyze-button:hover:not(:disabled) {
+  background: #ded8cb;
+}
+
+.wardrobe-analyze-button:disabled {
+  cursor: wait;
+  opacity: 0.7;
+}
+
+.wardrobe-analyze-button .wardrobe-spinner {
+  height: 14px;
+  width: 14px;
+}
+
+.wardrobe-analysis-progress {
+  background: #e9e6de;
+  height: 4px;
+  margin-top: 11px;
+  position: relative;
+}
+
+.wardrobe-analysis-progress > span {
+  background: #89745e;
+  display: block;
+  height: 100%;
+  transition: width 180ms ease;
+}
+
+.wardrobe-analysis-progress small {
+  color: #817d72;
+  display: block;
+  font-size: 7px;
+  margin-top: 8px;
+}
+
 .wardrobe-fields {
   display: grid;
   gap: 11px;
@@ -783,7 +834,8 @@
 }
 
 .wardrobe-fields input,
-.wardrobe-fields select {
+.wardrobe-fields select,
+.wardrobe-fields textarea {
   background: #fff;
   border: 1px solid #e4e1d9;
   border-radius: 0;
@@ -797,8 +849,14 @@
 }
 
 .wardrobe-fields input:focus,
-.wardrobe-fields select:focus {
+.wardrobe-fields select:focus,
+.wardrobe-fields textarea:focus {
   border-color: #9a8066;
+}
+
+.wardrobe-fields textarea {
+  padding: 8px 9px;
+  resize: vertical;
 }
 
 .wardrobe-fields input::placeholder {
@@ -848,6 +906,52 @@
   background: #e9e5db;
   border-color: #b8ad9d;
   color: #4a4b43;
+}
+
+.wardrobe-ai-summary {
+  background: #efede7;
+  margin-top: 17px;
+  padding: 12px 14px;
+}
+
+.wardrobe-ai-summary-heading {
+  align-items: center;
+  color: #665541;
+  display: flex;
+  font-size: 9px;
+  gap: 7px;
+}
+
+.wardrobe-ai-summary-heading strong {
+  color: #4f4e45;
+  font-weight: 500;
+}
+
+.wardrobe-ai-summary-heading span {
+  color: #7f7b70;
+  font-size: 8px;
+  margin-left: auto;
+}
+
+.wardrobe-ai-summary p,
+.wardrobe-ai-summary small {
+  color: #79766c;
+  display: block;
+  font-size: 8px;
+  line-height: 1.6;
+  margin: 7px 0 0;
+}
+
+.wardrobe-ai-summary small {
+  color: #8b664f;
+  margin-top: 4px;
+}
+
+.wardrobe-visual-description {
+  color: #7c796f;
+  font-size: 9px;
+  line-height: 1.6;
+  margin: -4px 0 14px;
 }
 
 .wardrobe-form-error {

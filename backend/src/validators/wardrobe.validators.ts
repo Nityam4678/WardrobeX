@@ -24,12 +24,25 @@ export const clothingItemSchema = z.object({
   fabric: z.string().trim().max(60).default(''),
   pattern: z.string().trim().max(60).default(''),
   season: z.enum(clothingSeasons).default('All season'),
+  suitableSeasons: z.array(z.string().trim().min(1).max(20)).max(4).default([]),
   formality: z.string().trim().max(40).default('Casual'),
+  formalityScore: z.coerce.number().int().min(1).max(5).default(2),
+  style: z.string().trim().max(40).default('Casual'),
   suitableOccasions: stringArray.default([]),
+  description: z.string().trim().max(240).default(''),
   tags: stringArray.default([]),
 })
 
 export const clothingItemUpdateSchema = clothingItemSchema.partial()
+
+export const saveAnalyzedClothingSchema = z.object({
+  analysisId: z.string().regex(/^[a-f\d]{24}$/i),
+  itemId: z
+    .string()
+    .regex(/^[a-f\d]{24}$/i)
+    .optional(),
+  data: clothingItemSchema,
+})
 
 export const wardrobeQuerySchema = z.object({
   page: z.coerce.number().int().min(1).default(1),

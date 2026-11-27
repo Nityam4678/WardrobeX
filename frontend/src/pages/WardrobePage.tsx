@@ -19,11 +19,13 @@ import {
 import {
   clothingCategories,
   clothingSeasons,
-  createClothingItem,
+  analyzeClothing,
   getClothingItem,
   getWardrobe,
   removeClothingItem,
+  saveAnalyzedClothingItem,
   updateClothingItem,
+  type ClothingAnalysis,
   type ClothingItem,
   type ClothingItemInput,
   type WardrobeResult,
@@ -54,8 +56,12 @@ function emptyInput(): ClothingItemInput {
     fabric: '',
     pattern: 'Solid',
     season: 'All season',
+    suitableSeasons: [],
     formality: 'Casual',
+    formalityScore: 2,
+    style: 'Casual',
     suitableOccasions: [],
+    description: '',
     tags: [],
     image: null,
   }
@@ -71,8 +77,12 @@ function itemToInput(item: ClothingItem): ClothingItemInput {
     fabric: item.fabric,
     pattern: item.pattern,
     season: item.season,
+    suitableSeasons: item.suitableSeasons,
     formality: item.formality,
+    formalityScore: item.formalityScore,
+    style: item.style,
     suitableOccasions: item.suitableOccasions,
+    description: item.description,
     tags: item.tags,
     image: null,
   }
@@ -85,23 +95,39 @@ function listFromCommaSeparated(value: string): string[] {
     .filter(Boolean)
 }
 
+function clothingItemDetails(input: ClothingItemInput) {
+  const { image, ...details } = input
+  void image
+  return details
+}
+
 function ClothingDialog({
   mode,
   item,
+  analysis,
   isSaving,
+  isAnalyzing,
+  uploadProgress,
   error,
   onClose,
   onEdit,
   onDelete,
+  onImageChange,
+  onAnalyze,
   onSave,
 }: {
   mode: DialogMode
   item: ClothingItem | null
+  analysis: ClothingAnalysis | null
   isSaving: boolean
+  isAnalyzing: boolean
+  uploadProgress: number
   error: string | null
   onClose: () => void
   onEdit: () => void
   onDelete: () => void
+  onImageChange: () => void
+  onAnalyze: (file: File, applyAnalysis: (analysis: ClothingAnalysis) => void) => void
   onSave: (input: ClothingItemInput) => void
 }) {
   const [form, setForm] = useState<ClothingItemInput>(() =>
@@ -118,11 +144,11 @@ function ClothingDialog({
 
   useEffect(() => {
     function handleEscape(event: KeyboardEvent) {
-      if (event.key === 'Escape' && !isSaving) onClose()
+      if (event.key === 'Escape' && !isSaving && !isAnalyzing) onClose()
     }
     window.addEventListener('keydown', handleEscape)
     return () => window.removeEventListener('keydown', handleEscape)
-  }, [isSaving, onClose])
+  }, [isAnalyzing, isSaving, onClose])
 
   function updateField<K extends keyof ClothingItemInput>(
     key: K,
@@ -137,6 +163,32 @@ function ClothingDialog({
     previewUrlRef.current = objectUrl
     setPreviewUrl(objectUrl)
     updateField('image', file)
+    onImageChange()
+  }
+
+  function applyAnalysis(analysisResult: ClothingAnalysis) {
+    const attributes = analysisResult.attributes
+    setForm((current) => ({
+      ...current,
+      name: current.name || attributes.description,
+      category: attributes.category,
+      subCategory: attributes.subCategory,
+      primaryColor: attributes.primaryColor,
+      secondaryColors: attributes.secondaryColors,
+      fabric: attributes.fabric ?? '',
+      pattern: attributes.pattern,
+      season: attributes.seasons[0] ?? 'All season',
+      suitableSeasons: attributes.seasons,
+      formality: attributes.style,
+      formalityScore: attributes.formalityScore,
+      style: attributes.style,
+      suitableOccasions: attributes.occasions,
+      description: attributes.description,
+    }))
+  }
+
+  function startAnalysis() {
+    if (form.image) onAnalyze(form.image, applyAnalysis)
   }
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -148,7 +200,7 @@ function ClothingDialog({
     <div
       className="wardrobe-dialog-backdrop"
       onMouseDown={(event) => {
-        if (event.target === event.currentTarget && !isSaving) onClose()
+        if (event.target === event.currentTarget && !isSaving && !isAnalyzing) onClose()
       }}
     >
       <section
@@ -177,7 +229,7 @@ function ClothingDialog({
           <button
             aria-label="Close dialog"
             className="icon-button"
-            disabled={isSaving}
+            disabled={isSaving || isAnalyzing}
             onClick={onClose}
             type="button"
           >
@@ -216,17 +268,22 @@ function ClothingDialog({
                 <dl className="wardrobe-detail-facts">
                   <div>
                     <dt>Season</dt>
-                    <dd>{item.season}</dd>
+                    <dd>{item.suitableSeasons.join(', ') || item.season}</dd>
                   </div>
                   <div>
                     <dt>Occasion</dt>
                     <dd>{item.suitableOccasions.join(', ') || 'Any occasion'}</dd>
                   </div>
                   <div>
-                    <dt>Formality</dt>
-                    <dd>{item.formality}</dd>
+                    <dt>Style & formality</dt>
+                    <dd>
+                      {item.style} · {item.formalityScore}/5
+                    </dd>
                   </div>
                 </dl>
+                {item.description && (
+                  <p className="wardrobe-visual-description">{item.description}</p>
+                )}
                 {item.tags.length > 0 && (
                   <div className="wardrobe-tags">
                     {item.tags.map((tag) => (
@@ -250,7 +307,7 @@ function ClothingDialog({
                   </button>
                   <button
                     className="wardrobe-primary-button"
-                    disabled={isSaving}
+                    disabled={isSaving || isAnalyzing}
                     onClick={onEdit}
                     type="button"
                   >
@@ -274,8 +331,13 @@ function ClothingDialog({
             <div className="wardrobe-form-layout">
               <div className="wardrobe-upload-column">
                 <label className="wardrobe-upload">
-                  {previewUrl || item?.imageUrl ? (
-                    <img alt="Clothing preview" src={previewUrl ?? item?.imageUrl} />
+                  {previewUrl || analysis?.processedImageUrl || item?.imageUrl ? (
+                    <img
+                      alt="Clothing preview"
+                      src={
+                        previewUrl ?? analysis?.processedImageUrl ?? item?.imageUrl ?? ''
+                      }
+                    />
                   ) : (
                     <span className="upload-placeholder">
                       <Upload aria-hidden="true" size={22} />
@@ -286,6 +348,7 @@ function ClothingDialog({
                   <input
                     accept="image/jpeg,image/png,image/webp,image/avif"
                     aria-label="Clothing image"
+                    disabled={isAnalyzing || isSaving}
                     onChange={(event) =>
                       chooseImage(event.currentTarget.files?.[0] ?? null)
                     }
@@ -293,19 +356,56 @@ function ClothingDialog({
                     type="file"
                   />
                 </label>
-                {(previewUrl || item?.imageUrl) && (
+                {(previewUrl || analysis?.processedImageUrl || item?.imageUrl) && (
                   <label className="replace-image-control">
                     <Upload aria-hidden="true" size={13} />
                     Replace image
                     <input
                       accept="image/jpeg,image/png,image/webp,image/avif"
                       aria-label="Replace clothing image"
+                      disabled={isAnalyzing || isSaving}
                       onChange={(event) =>
                         chooseImage(event.currentTarget.files?.[0] ?? null)
                       }
                       type="file"
                     />
                   </label>
+                )}
+                {form.image && (
+                  <button
+                    className="wardrobe-analyze-button"
+                    disabled={isAnalyzing || isSaving}
+                    onClick={startAnalysis}
+                    type="button"
+                  >
+                    {isAnalyzing ? (
+                      <>
+                        <span className="wardrobe-spinner" /> Analyzing…
+                      </>
+                    ) : (
+                      <>
+                        <Sparkles aria-hidden="true" size={14} />
+                        {analysis ? 'Analyze again' : 'Analyze with AI'}
+                      </>
+                    )}
+                  </button>
+                )}
+                {isAnalyzing && (
+                  <div
+                    aria-label={`Image upload progress ${uploadProgress}%`}
+                    aria-valuemax={100}
+                    aria-valuemin={0}
+                    aria-valuenow={uploadProgress}
+                    className="wardrobe-analysis-progress"
+                    role="progressbar"
+                  >
+                    <span style={{ width: `${uploadProgress}%` }} />
+                    <small>
+                      {uploadProgress < 35
+                        ? `Uploading image · ${uploadProgress}%`
+                        : 'Removing background and identifying details…'}
+                    </small>
+                  </div>
                 )}
               </div>
               <div className="wardrobe-fields">
@@ -371,7 +471,7 @@ function ClothingDialog({
                 </div>
                 <div className="wardrobe-field-row">
                   <label>
-                    Season
+                    Primary season
                     <select
                       onChange={(event) => updateField('season', event.target.value)}
                       value={form.season}
@@ -382,19 +482,85 @@ function ClothingDialog({
                     </select>
                   </label>
                   <label>
-                    Formality
+                    Style
                     <select
-                      onChange={(event) => updateField('formality', event.target.value)}
+                      onChange={(event) => {
+                        updateField('formality', event.target.value)
+                        updateField('style', event.target.value)
+                      }}
                       value={form.formality}
                     >
-                      {['Casual', 'Smart casual', 'Business casual', 'Formal'].map(
-                        (value) => (
-                          <option key={value}>{value}</option>
-                        ),
-                      )}
+                      {[
+                        'Casual',
+                        'Formal',
+                        'Streetwear',
+                        'Traditional',
+                        'Sporty',
+                        'Smart casual',
+                        'Business casual',
+                        'Other',
+                      ].map((value) => (
+                        <option key={value}>{value}</option>
+                      ))}
                     </select>
                   </label>
                 </div>
+                <div className="wardrobe-field-row">
+                  <label>
+                    Formality score
+                    <select
+                      onChange={(event) =>
+                        updateField('formalityScore', Number(event.target.value))
+                      }
+                      value={form.formalityScore}
+                    >
+                      {[1, 2, 3, 4, 5].map((value) => (
+                        <option key={value} value={value}>
+                          {value} / 5
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label>
+                    Fabric (visual estimate)
+                    <input
+                      maxLength={60}
+                      onChange={(event) => updateField('fabric', event.target.value)}
+                      placeholder="Verify from the garment label"
+                      value={form.fabric}
+                    />
+                  </label>
+                </div>
+                <fieldset className="wardrobe-occasion-field">
+                  <legend>Suitable seasons</legend>
+                  <div className="wardrobe-occasion-options">
+                    {clothingSeasons
+                      .filter((value) => value !== 'All season')
+                      .map((value) => {
+                        const selected = form.suitableSeasons.includes(value)
+                        return (
+                          <button
+                            aria-pressed={selected}
+                            className={selected ? 'is-selected' : ''}
+                            key={value}
+                            onClick={() =>
+                              updateField(
+                                'suitableSeasons',
+                                selected
+                                  ? form.suitableSeasons.filter(
+                                      (seasonValue) => seasonValue !== value,
+                                    )
+                                  : [...form.suitableSeasons, value],
+                              )
+                            }
+                            type="button"
+                          >
+                            {value}
+                          </button>
+                        )
+                      })}
+                  </div>
+                </fieldset>
                 <fieldset className="wardrobe-occasion-field">
                   <legend>Suitable occasions</legend>
                   <div className="wardrobe-occasion-options">
@@ -425,15 +591,6 @@ function ClothingDialog({
                 </fieldset>
                 <div className="wardrobe-field-row">
                   <label>
-                    Fabric
-                    <input
-                      maxLength={60}
-                      onChange={(event) => updateField('fabric', event.target.value)}
-                      placeholder="Cotton, wool…"
-                      value={form.fabric}
-                    />
-                  </label>
-                  <label>
                     Pattern
                     <input
                       maxLength={60}
@@ -443,6 +600,16 @@ function ClothingDialog({
                     />
                   </label>
                 </div>
+                <label>
+                  Visual description
+                  <textarea
+                    maxLength={240}
+                    onChange={(event) => updateField('description', event.target.value)}
+                    placeholder="Describe what stands out about this piece"
+                    rows={2}
+                    value={form.description}
+                  />
+                </label>
                 <label>
                   Tags
                   <input
@@ -456,6 +623,26 @@ function ClothingDialog({
                 </label>
               </div>
             </div>
+            {analysis && (
+              <aside className="wardrobe-ai-summary">
+                <div className="wardrobe-ai-summary-heading">
+                  <Sparkles aria-hidden="true" size={14} />
+                  <strong>AI suggestions are ready</strong>
+                  <span>
+                    {Math.round(analysis.attributes.confidence * 100)}% confidence
+                  </span>
+                </div>
+                <p>
+                  Review and correct every suggestion before saving. Fabric is a visual
+                  estimate only—check the garment label for certainty.
+                </p>
+                {analysis.attributes.uncertainFields.length > 0 && (
+                  <small>
+                    Worth a closer look: {analysis.attributes.uncertainFields.join(', ')}
+                  </small>
+                )}
+              </aside>
+            )}
             {error && (
               <p className="wardrobe-form-error" role="alert">
                 <CircleAlert aria-hidden="true" size={15} /> {error}
@@ -464,6 +651,7 @@ function ClothingDialog({
             <footer className="wardrobe-form-footer">
               <button
                 className="wardrobe-secondary-button"
+                disabled={isSaving || isAnalyzing}
                 onClick={onClose}
                 type="button"
               >
@@ -477,7 +665,7 @@ function ClothingDialog({
                 {isSaving
                   ? 'Saving…'
                   : mode === 'create'
-                    ? 'Add to my wardrobe'
+                    ? 'Save to my wardrobe'
                     : 'Save changes'}
                 {!isSaving && <Check aria-hidden="true" size={15} />}
               </button>
@@ -501,6 +689,9 @@ export function WardrobePage() {
   const [page, setPage] = useState(1)
   const [dialogMode, setDialogMode] = useState<DialogMode | null>(null)
   const [activeItemId, setActiveItemId] = useState<string | null>(null)
+  const [analysis, setAnalysis] = useState<ClothingAnalysis | null>(null)
+  const [analysisError, setAnalysisError] = useState<string | null>(null)
+  const [uploadProgress, setUploadProgress] = useState(0)
   const [mutationError, setMutationError] = useState<string | null>(null)
 
   useEffect(() => {
@@ -533,12 +724,51 @@ export function WardrobePage() {
     enabled: Boolean(activeItemId),
   })
 
+  const analysisMutation = useMutation({
+    mutationFn: ({
+      file,
+    }: {
+      file: File
+      applyAnalysis: (analysis: ClothingAnalysis) => void
+    }) => analyzeClothing(file, setUploadProgress),
+    onSuccess: (result, variables) => {
+      setAnalysis(result)
+      setAnalysisError(null)
+      setUploadProgress(100)
+      variables.applyAnalysis(result)
+    },
+    onError: (error) => {
+      setAnalysisError(
+        getApiErrorMessage(error, 'Could not analyze this image. Please try again.'),
+      )
+    },
+  })
+
   const saveMutation = useMutation({
-    mutationFn: ({ id, input }: { id: string | null; input: ClothingItemInput }) =>
-      id ? updateClothingItem(id, input) : createClothingItem(input),
+    mutationFn: ({
+      id,
+      input,
+      analysisId,
+    }: {
+      id: string | null
+      input: ClothingItemInput
+      analysisId: string | null
+    }) => {
+      const details = clothingItemDetails(input)
+      if (analysisId) {
+        return saveAnalyzedClothingItem({
+          analysisId,
+          ...(id ? { itemId: id } : {}),
+          data: details,
+        })
+      }
+      if (id && !input.image) return updateClothingItem(id, input)
+      throw new Error('Analyze the selected image before saving this clothing item.')
+    },
     onSuccess: async (item) => {
       queryClient.setQueryData(['wardrobe-item', item.id], item)
       await queryClient.invalidateQueries({ queryKey: ['wardrobe'] })
+      setAnalysis(null)
       if (activeItemId) {
         await queryClient.invalidateQueries({ queryKey: ['wardrobe-item', activeItemId] })
         setDialogMode('view')
@@ -573,21 +803,52 @@ export function WardrobePage() {
 
   function openCreateDialog() {
     setActiveItemId(null)
+    setAnalysis(null)
+    setAnalysisError(null)
+    setUploadProgress(0)
+    analysisMutation.reset()
     setMutationError(null)
     setDialogMode('create')
   }
 
   function openItem(item: ClothingItem) {
     setActiveItemId(item.id)
+    setAnalysis(null)
+    setAnalysisError(null)
+    setUploadProgress(0)
+    analysisMutation.reset()
     setMutationError(null)
     setDialogMode('view')
   }
 
   function closeDialog() {
-    if (saveMutation.isPending || deleteMutation.isPending) return
+    if (
+      saveMutation.isPending ||
+      deleteMutation.isPending ||
+      analysisMutation.isPending
+    ) {
+      return
+    }
     setDialogMode(null)
     setActiveItemId(null)
     setMutationError(null)
+  }
+
+  function handleImageChange() {
+    setAnalysis(null)
+    setAnalysisError(null)
+    setUploadProgress(0)
+    analysisMutation.reset()
+  }
+
+  function handleAnalyze(
+    file: File,
+    applyAnalysis: (analysis: ClothingAnalysis) => void,
+  ) {
+    setAnalysis(null)
+    setAnalysisError(null)
+    setUploadProgress(0)
+    analysisMutation.mutate({ file, applyAnalysis })
   }
 
   function clearFilters() {
@@ -921,6 +1182,7 @@ export function WardrobePage() {
         <ClothingDialog
           error={
             mutationError ??
+            analysisError ??
             (detailQuery.isError
               ? getApiErrorMessage(detailQuery.error, 'Could not load this item.')
               : deleteMutation.isError
@@ -928,6 +1190,9 @@ export function WardrobePage() {
                 : null)
           }
           isSaving={saveMutation.isPending || deleteMutation.isPending}
+          isAnalyzing={analysisMutation.isPending}
+          uploadProgress={uploadProgress}
+          analysis={analysis}
           item={activeItem}
           key={`${dialogMode}-${activeItemId ?? 'new'}`}
           mode={dialogMode}
@@ -937,7 +1202,15 @@ export function WardrobePage() {
             setMutationError(null)
             setDialogMode('edit')
           }}
-          onSave={(input) => saveMutation.mutate({ id: activeItemId, input })}
+          onImageChange={handleImageChange}
+          onAnalyze={handleAnalyze}
+          onSave={(input) =>
+            saveMutation.mutate({
+              id: activeItemId,
+              input,
+              analysisId: analysis?.analysisId ?? null,
+            })
+          }
         />
       )}
     </main>

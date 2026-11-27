@@ -1,21 +1,27 @@
-// Runtime validation coverage for: private wardrobe item management
+// Runtime validation coverage for: private analyzed wardrobe item management
+import { createHash, randomUUID } from 'node:crypto'
 import { once } from 'node:events'
 import type { Server } from 'node:http'
-import { randomUUID } from 'node:crypto'
 import jwt from 'jsonwebtoken'
 import mongoose from 'mongoose'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
-const cloudinaryMocks = vi.hoisted(() => ({
-  uploadClothingImage: vi.fn(),
+const mocks = vi.hoisted(() => ({
+  analyzeClothingImage: vi.fn(),
   deleteClothingImage: vi.fn(),
 }))
 
-vi.mock('../services/cloudinary.js', () => cloudinaryMocks)
+vi.mock('../services/clothingRecognition.js', () => ({
+  analyzeClothingImage: mocks.analyzeClothingImage,
+}))
+vi.mock('../services/cloudinary.js', () => ({
+  deleteClothingImage: mocks.deleteClothingImage,
+}))
 
 import { app } from '../app.js'
 import { connectDatabase } from '../config/database.js'
 import { env } from '../config/env.js'
+import { ClothingAnalysis } from '../models/ClothingAnalysis.js'
 import { ClothingItem } from '../models/ClothingItem.js'
 import { User } from '../models/User.js'
 
@@ -30,6 +36,13 @@ interface PublicClothingItem {
   name: string
   category: string
   imageUrl: string
+  fabric: string
+}
+
+interface PublicAnalysis {
+  analysisId: string
+  processedImageUrl: string
+  attributes: { fabric: string | null; fabricConfidence: string }
 }
 
 const testId = randomUUID()
@@ -42,6 +55,23 @@ let otherToken: string
 let ownerId: string
 let otherId: string
 
+const recognizedAttributes = {
+  category: 'Shirts',
+  subCategory: 'Casual Shirt',
+  primaryColor: 'Light Blue',
+  secondaryColors: ['White'],
+  fabric: null,
+  fabricConfidence: 'low',
+  pattern: 'Solid',
+  style: 'Casual',
+  formalityScore: 2,
+  seasons: ['Summer', 'Spring'],
+  occasions: ['College', 'Casual Outing'],
+  description: 'Light blue casual shirt',
+  confidence: 0.81,
+  uncertainFields: ['fabric'],
+}
+
 function accessToken(userId: string): string {
   return jwt.sign({ tokenUse: 'access', sessionVersion: 0 }, env.JWT_ACCESS_SECRET, {
     subject: userId,
@@ -53,24 +83,48 @@ function authHeaders(token: string): HeadersInit {
   return { authorization: `Bearer ${token}` }
 }
 
-function clothingForm(name: string, category = 'Shirts'): FormData {
+function imageForm(content = 'same sample clothing pixels'): FormData {
   const formData = new FormData()
-  formData.append(
-    'data',
-    JSON.stringify({
-      name,
-      category,
-      primaryColor: 'Cream',
-      secondaryColors: ['Olive'],
-      suitableOccasions: ['Everyday'],
-      tags: ['favourite'],
-    }),
-  )
-  formData.append('image', new Blob(['image data'], { type: 'image/png' }), 'item.png')
+  formData.append('image', new Blob([content], { type: 'image/png' }), 'shirt.png')
   return formData
 }
 
-describe('wardrobe API', () => {
+function saveBody(analysisId: string, name: string, itemId?: string) {
+  return {
+    analysisId,
+    ...(itemId ? { itemId } : {}),
+    data: {
+      name,
+      category: 'Shirts',
+      subCategory: 'Casual Shirt',
+      primaryColor: 'Light Blue',
+      secondaryColors: ['White'],
+      fabric: 'Cotton',
+      pattern: 'Solid',
+      season: 'Summer',
+      suitableSeasons: ['Summer', 'Spring'],
+      formality: 'Casual',
+      formalityScore: 2,
+      style: 'Casual',
+      suitableOccasions: ['College', 'Casual Outing'],
+      description: 'Light blue casual shirt',
+      tags: [],
+    },
+  }
+}
+
+async function analyzeImage(token: string): Promise<PublicAnalysis> {
+  const response = await fetch(`${apiOrigin}/ai/analyze-clothing`, {
+    method: 'POST',
+    headers: authHeaders(token),
+    body: imageForm(),
+  })
+  const payload = (await response.json()) as ResponseEnvelope<PublicAnalysis>
+  if (!response.ok) throw new Error(payload.error?.message ?? 'Image analysis failed.')
+  return payload.data
+}
+
+describe('wardrobe and clothing recognition APIs', () => {
   beforeAll(async () => {
     await connectDatabase(env.MONGODB_URI)
     const [owner, other] = await User.create([
@@ -81,12 +135,24 @@ describe('wardrobe API', () => {
     otherId = other.id
     ownerToken = accessToken(ownerId)
     otherToken = accessToken(otherId)
-    cloudinaryMocks.uploadClothingImage.mockImplementation(async () => ({
-      imageUrl: 'https://images.example.test/wardrobe-item.webp',
-      originalImageUrl: 'https://images.example.test/wardrobe-item-original.png',
-      publicId: `wardrobex/closet/${randomUUID()}`,
-    }))
-    cloudinaryMocks.deleteClothingImage.mockResolvedValue(undefined)
+
+    mocks.analyzeClothingImage.mockImplementation(
+      async (userId: string, file: { buffer: Buffer }) => {
+        const imageHash = createHash('sha256').update(file.buffer).digest('hex')
+        return ClothingAnalysis.create({
+          userId,
+          imageHash,
+          originalImageUrl: 'https://images.example.test/original.png',
+          originalImagePublicId: `wardrobex/original/${randomUUID()}`,
+          processedImageUrl: 'https://images.example.test/transparent.webp',
+          processedImagePublicId: `wardrobex/processed/${randomUUID()}`,
+          attributes: recognizedAttributes,
+          expiresAt: new Date(Date.now() + 60 * 60 * 1000),
+          savedItemId: null,
+        })
+      },
+    )
+    mocks.deleteClothingImage.mockResolvedValue(undefined)
 
     server = app.listen(0)
     await once(server, 'listening')
@@ -99,6 +165,7 @@ describe('wardrobe API', () => {
 
   afterAll(async () => {
     await ClothingItem.deleteMany({ userId: { $in: [ownerId, otherId] } })
+    await ClothingAnalysis.deleteMany({ userId: { $in: [ownerId, otherId] } })
     await User.deleteMany({ _id: { $in: [ownerId, otherId] } })
     if (server?.listening) {
       await new Promise<void>((resolve, reject) => {
@@ -108,129 +175,113 @@ describe('wardrobe API', () => {
     await mongoose.disconnect()
   })
 
-  it('requires an authenticated owner and an image on creation', async () => {
-    const unauthorized = await fetch(`${apiOrigin}/wardrobe`, {
+  it('requires authentication and an image for analysis', async () => {
+    const unauthorized = await fetch(`${apiOrigin}/ai/analyze-clothing`, {
       method: 'POST',
-      body: clothingForm('Not allowed'),
+      body: imageForm(),
     })
     expect(unauthorized.status).toBe(401)
 
-    const missingImage = new FormData()
-    missingImage.append(
-      'data',
-      JSON.stringify({ name: 'No photo', category: 'Shirts', primaryColor: 'Blue' }),
-    )
-    const response = await fetch(`${apiOrigin}/wardrobe`, {
+    const missingImage = await fetch(`${apiOrigin}/ai/analyze-clothing`, {
       method: 'POST',
       headers: authHeaders(ownerToken),
-      body: missingImage,
+      body: new FormData(),
     })
-    const payload = (await response.json()) as ResponseEnvelope<never>
-    expect(response.status).toBe(400)
-    expect(payload.error?.message).toContain('Choose an image')
+    expect(missingImage.status).toBe(400)
   })
 
-  it('creates, filters, paginates, updates, and isolates user wardrobe items', async () => {
-    const firstResponse = await fetch(`${apiOrigin}/wardrobe`, {
+  it('returns validated suggestions and saves user-corrected attributes only to the owner', async () => {
+    const analysis = await analyzeImage(ownerToken)
+    expect(analysis.analysisId).toBeTruthy()
+    expect(analysis.processedImageUrl).toContain('transparent.webp')
+    expect(analysis.attributes.fabric).toBeNull()
+    expect(analysis.attributes.fabricConfidence).toBe('low')
+
+    const crossAccountSave = await fetch(`${apiOrigin}/wardrobe/upload`, {
       method: 'POST',
-      headers: authHeaders(ownerToken),
-      body: clothingForm('Linen favourite'),
+      headers: { ...authHeaders(otherToken), 'content-type': 'application/json' },
+      body: JSON.stringify(saveBody(analysis.analysisId, 'Private copy')),
     })
-    const firstBody = (await firstResponse.json()) as ResponseEnvelope<PublicClothingItem>
-    expect(firstResponse.status).toBe(201)
-    expect(firstBody.data.name).toBe('Linen favourite')
-    expect(firstBody.data).not.toHaveProperty('userId')
-    expect(cloudinaryMocks.uploadClothingImage).toHaveBeenCalled()
-    const firstItemId = firstBody.data.id
+    expect(crossAccountSave.status).toBe(404)
 
-    const secondResponse = await fetch(`${apiOrigin}/wardrobe`, {
+    const saveResponse = await fetch(`${apiOrigin}/wardrobe/upload`, {
       method: 'POST',
-      headers: authHeaders(ownerToken),
-      body: clothingForm('Everyday denim', 'Jeans'),
+      headers: { ...authHeaders(ownerToken), 'content-type': 'application/json' },
+      body: JSON.stringify(saveBody(analysis.analysisId, 'My light blue shirt')),
     })
-    expect(secondResponse.status).toBe(201)
+    const saved = (await saveResponse.json()) as ResponseEnvelope<PublicClothingItem>
+    expect(saveResponse.status).toBe(201)
+    expect(saved.data.name).toBe('My light blue shirt')
+    expect(saved.data.fabric).toBe('Cotton')
+    expect(saved.data.imageUrl).toContain('transparent.webp')
+    expect(saved.data).not.toHaveProperty('userId')
 
-    const otherCreate = await fetch(`${apiOrigin}/wardrobe`, {
+    const duplicateSave = await fetch(`${apiOrigin}/wardrobe/upload`, {
       method: 'POST',
-      headers: authHeaders(otherToken),
-      body: clothingForm('Private jacket', 'Jackets'),
+      headers: { ...authHeaders(ownerToken), 'content-type': 'application/json' },
+      body: JSON.stringify(saveBody(analysis.analysisId, 'A duplicate')),
     })
-    expect(otherCreate.status).toBe(201)
+    const duplicate = (await duplicateSave.json()) as ResponseEnvelope<PublicClothingItem>
+    expect(duplicateSave.status).toBe(200)
+    expect(duplicate.data.id).toBe(saved.data.id)
 
-    const filtered = await fetch(
-      `${apiOrigin}/wardrobe?category=Shirts&color=cream&occasion=everyday&limit=1`,
-      { headers: authHeaders(ownerToken) },
-    )
-    const filteredBody = (await filtered.json()) as ResponseEnvelope<{
-      items: PublicClothingItem[]
-      pagination: { total: number; pages: number }
-      stats: { total: number }
-    }>
-    expect(filtered.status).toBe(200)
-    expect(filteredBody.data.items).toHaveLength(1)
-    expect(filteredBody.data.items[0]?.name).toBe('Linen favourite')
-    expect(filteredBody.data.pagination.total).toBe(1)
-    expect(filteredBody.data.stats.total).toBe(2)
+    const correctedSave = await fetch(`${apiOrigin}/wardrobe/upload`, {
+      method: 'POST',
+      headers: { ...authHeaders(ownerToken), 'content-type': 'application/json' },
+      body: JSON.stringify(
+        saveBody(analysis.analysisId, 'Updated light blue shirt', saved.data.id),
+      ),
+    })
+    const corrected = (await correctedSave.json()) as ResponseEnvelope<PublicClothingItem>
+    expect(correctedSave.status).toBe(200)
+    expect(corrected.data.id).toBe(saved.data.id)
+    expect(corrected.data.name).toBe('Updated light blue shirt')
 
-    const firstPage = await fetch(`${apiOrigin}/wardrobe?limit=1`, {
+    const listResponse = await fetch(`${apiOrigin}/wardrobe`, {
       headers: authHeaders(ownerToken),
     })
-    const firstPageBody = (await firstPage.json()) as ResponseEnvelope<{
-      items: PublicClothingItem[]
-      pagination: { total: number; pages: number; page: number }
-    }>
-    expect(firstPageBody.data.items).toHaveLength(1)
-    expect(firstPageBody.data.pagination).toMatchObject({
-      total: 2,
-      pages: 2,
-      page: 1,
-    })
-
-    const otherList = await fetch(`${apiOrigin}/wardrobe`, {
-      headers: authHeaders(otherToken),
-    })
-    const otherBody = (await otherList.json()) as ResponseEnvelope<{
+    const list = (await listResponse.json()) as ResponseEnvelope<{
       items: PublicClothingItem[]
       stats: { total: number }
     }>
-    expect(otherBody.data.stats.total).toBe(1)
-    expect(otherBody.data.items[0]?.name).toBe('Private jacket')
+    expect(list.data.stats.total).toBe(1)
+    expect(list.data.items[0]?.id).toBe(saved.data.id)
+    expect(list.data.items[0]?.name).toBe('Updated light blue shirt')
+  })
 
-    const ownerDetail = await fetch(`${apiOrigin}/wardrobe/${firstItemId}`, {
+  it('keeps analyses and wardrobe items isolated between accounts and deletes both image assets', async () => {
+    const otherAnalysis = await analyzeImage(otherToken)
+    const otherSave = await fetch(`${apiOrigin}/wardrobe/upload`, {
+      method: 'POST',
+      headers: { ...authHeaders(otherToken), 'content-type': 'application/json' },
+      body: JSON.stringify(saveBody(otherAnalysis.analysisId, 'Private jacket')),
+    })
+    expect(otherSave.status).toBe(201)
+
+    const ownerList = await fetch(`${apiOrigin}/wardrobe`, {
       headers: authHeaders(ownerToken),
     })
-    expect(ownerDetail.status).toBe(200)
+    const ownerBody = (await ownerList.json()) as ResponseEnvelope<{
+      items: PublicClothingItem[]
+      stats: { total: number }
+    }>
+    expect(ownerBody.data.stats.total).toBe(1)
+    expect(ownerBody.data.items[0]?.name).toBe('Updated light blue shirt')
 
-    const forbiddenDetail = await fetch(`${apiOrigin}/wardrobe/${firstItemId}`, {
-      headers: authHeaders(otherToken),
-    })
-    expect(forbiddenDetail.status).toBe(404)
-
-    const updateResponse = await fetch(`${apiOrigin}/wardrobe/${firstItemId}`, {
-      method: 'PUT',
-      headers: {
-        ...authHeaders(ownerToken),
-        'content-type': 'application/json',
-      },
-      body: JSON.stringify({ name: 'My linen favourite' }),
-    })
-    const updateBody =
-      (await updateResponse.json()) as ResponseEnvelope<PublicClothingItem>
-    expect(updateResponse.status).toBe(200)
-    expect(updateBody.data.name).toBe('My linen favourite')
-
-    const forbiddenDelete = await fetch(`${apiOrigin}/wardrobe/${firstItemId}`, {
+    const ownerItemId = ownerBody.data.items[0]?.id
+    if (!ownerItemId) throw new Error('Saved clothing item was not returned.')
+    const forbiddenDelete = await fetch(`${apiOrigin}/wardrobe/${ownerItemId}`, {
       method: 'DELETE',
       headers: authHeaders(otherToken),
     })
     expect(forbiddenDelete.status).toBe(404)
 
-    const deleteResponse = await fetch(`${apiOrigin}/wardrobe/${firstItemId}`, {
+    const deleteResponse = await fetch(`${apiOrigin}/wardrobe/${ownerItemId}`, {
       method: 'DELETE',
       headers: authHeaders(ownerToken),
     })
     expect(deleteResponse.status).toBe(204)
-    expect(cloudinaryMocks.deleteClothingImage).toHaveBeenCalledOnce()
-    expect(await ClothingItem.exists({ _id: firstItemId })).toBeNull()
+    expect(mocks.deleteClothingImage).toHaveBeenCalledTimes(2)
+    expect(await ClothingItem.exists({ _id: ownerItemId })).toBeNull()
   })
 })

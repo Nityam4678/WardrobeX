@@ -33,6 +33,9 @@ const envSchema = z
     CLOUDINARY_CLOUD_NAME: optionalValue,
     CLOUDINARY_API_KEY: optionalValue,
     CLOUDINARY_API_SECRET: optionalValue,
+    REMOVEBG_API_KEY: optionalValue,
+    GEMINI_API_KEY: optionalValue,
+    GEMINI_MODEL: z.string().trim().min(1).default('gemini-2.5-flash'),
   })
   .superRefine((value, context) => {
     if (

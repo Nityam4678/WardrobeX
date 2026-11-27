@@ -1,28 +1,19 @@
 import mongoose from 'mongoose'
 import type { Request, RequestHandler } from 'express'
 import { ClothingItem, type ClothingItemDocument } from '../models/ClothingItem.js'
+import { ClothingAnalysis } from '../models/ClothingAnalysis.js'
 import { requireUserId } from '../middleware/authenticate.js'
-import { deleteClothingImage, uploadClothingImage } from '../services/cloudinary.js'
+import { deleteClothingImage } from '../services/cloudinary.js'
 import { AppError } from '../utils/AppError.js'
 import { sendSuccess } from '../utils/apiResponse.js'
 import { validateBody } from '../utils/validateBody.js'
 import {
-  clothingItemSchema,
   clothingItemUpdateSchema,
+  saveAnalyzedClothingSchema,
   wardrobeQuerySchema,
 } from '../validators/wardrobe.validators.js'
 
-function parseMultipartBody(body: unknown): unknown {
-  if (typeof body !== 'object' || body === null || !('data' in body)) return body
-
-  const data = body.data
-  if (typeof data !== 'string') return data
-  try {
-    return JSON.parse(data) as unknown
-  } catch {
-    throw new AppError(400, 'Clothing details must contain valid JSON.')
-  }
-}
+const SAVED_ANALYSIS_EXPIRY = new Date('9999-12-31T23:59:59.999Z')
 
 function escapeRegex(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
@@ -52,25 +43,108 @@ function toPublicItem(item: ClothingItemDocument) {
     fabric: item.fabric,
     pattern: item.pattern,
     season: item.season,
+    suitableSeasons: item.suitableSeasons,
     formality: item.formality,
+    formalityScore: item.formalityScore,
+    style: item.style,
     suitableOccasions: item.suitableOccasions,
+    description: item.description,
     tags: item.tags,
     createdAt: item.createdAt.toISOString(),
     updatedAt: item.updatedAt.toISOString(),
   }
 }
 
-export const createClothingItem: RequestHandler = async (req, res) => {
-  if (!req.file) throw new AppError(400, 'Choose an image for this clothing item.')
-  const input = validateBody(clothingItemSchema, parseMultipartBody(req.body))
-  const image = await uploadClothingImage(req.file.buffer)
-  const item = await ClothingItem.create({
-    ...input,
-    userId: requireUserId(req),
-    imageUrl: image.imageUrl,
-    originalImageUrl: image.originalImageUrl,
-    imagePublicId: image.publicId,
+export const saveAnalyzedClothingItem: RequestHandler = async (req, res) => {
+  const input = validateBody(saveAnalyzedClothingSchema, req.body)
+  const userId = requireUserId(req)
+  const analysis = await ClothingAnalysis.findOne({
+    _id: input.analysisId,
+    userId,
+    expiresAt: { $gt: new Date() },
   })
+  if (!analysis) {
+    throw new AppError(404, 'This clothing analysis expired. Upload the image again.')
+  }
+
+  const existingAnalysisItem = await ClothingItem.findOne({
+    userId,
+    sourceAnalysisId: analysis._id,
+  })
+  if (existingAnalysisItem) {
+    if (input.itemId && existingAnalysisItem.id !== input.itemId) {
+      throw new AppError(409, 'This image analysis has already been saved.')
+    }
+    if (input.itemId) {
+      Object.assign(existingAnalysisItem, input.data)
+      await existingAnalysisItem.save()
+    }
+    if (!analysis.savedItemId) {
+      analysis.savedItemId = existingAnalysisItem._id
+      analysis.expiresAt = SAVED_ANALYSIS_EXPIRY
+      await analysis.save()
+    }
+    return sendSuccess(res, toPublicItem(existingAnalysisItem))
+  }
+
+  if (analysis.savedItemId) {
+    const savedItem = await ClothingItem.findOne({
+      _id: analysis.savedItemId,
+      userId,
+    })
+    if (savedItem) {
+      if (input.itemId && savedItem.id !== input.itemId) {
+        throw new AppError(409, 'This image analysis has already been saved.')
+      }
+      if (input.itemId) {
+        Object.assign(savedItem, input.data)
+        await savedItem.save()
+      }
+      return sendSuccess(res, toPublicItem(savedItem))
+    }
+    analysis.savedItemId = null
+  }
+
+  const imageFields = {
+    imageUrl: analysis.processedImageUrl,
+    originalImageUrl: analysis.originalImageUrl,
+    imagePublicId: analysis.processedImagePublicId,
+    originalImagePublicId: analysis.originalImagePublicId,
+    sourceAnalysisId: analysis._id,
+  }
+
+  if (input.itemId) {
+    const item = await ClothingItem.findOne({
+      _id: input.itemId,
+      userId,
+    }).select('+imagePublicId +originalImagePublicId')
+    if (!item) throw new AppError(404, 'Clothing item was not found.')
+
+    const previousImageIds = [item.imagePublicId, item.originalImagePublicId].filter(
+      (publicId): publicId is string => Boolean(publicId),
+    )
+    Object.assign(item, input.data, imageFields)
+    await item.save()
+    analysis.savedItemId = item._id
+    analysis.expiresAt = SAVED_ANALYSIS_EXPIRY
+    await analysis.save()
+    await ClothingAnalysis.deleteMany({
+      userId,
+      savedItemId: item._id,
+      _id: { $ne: analysis._id },
+    })
+    await Promise.all(previousImageIds.map((publicId) => deleteClothingImage(publicId)))
+    return sendSuccess(res, toPublicItem(item))
+  }
+
+  const item = await ClothingItem.create({
+    ...input.data,
+    ...imageFields,
+    userId,
+  })
+  analysis.savedItemId = item._id
+  analysis.expiresAt = SAVED_ANALYSIS_EXPIRY
+  await analysis.save()
   return sendSuccess(res, toPublicItem(item), 201)
 }
 
@@ -135,39 +209,34 @@ export const getClothingItem: RequestHandler = async (req, res) => {
 }
 
 export const updateClothingItem: RequestHandler = async (req, res) => {
-  const input = validateBody(clothingItemUpdateSchema, parseMultipartBody(req.body))
+  const input = validateBody(clothingItemUpdateSchema, req.body)
+  if (Object.keys(input).length === 0) {
+    throw new AppError(400, 'Provide at least one clothing detail to update.')
+  }
   const query = getOwnedItemQuery(req)
-  const item = await ClothingItem.findOne(query).select('+imagePublicId')
+  const item = await ClothingItem.findOne(query)
   if (!item) throw new AppError(404, 'Clothing item was not found.')
-  if (Object.keys(input).length === 0 && !req.file) {
-    throw new AppError(400, 'Provide a clothing detail or replacement image to update.')
-  }
-
-  let uploadedImage: Awaited<ReturnType<typeof uploadClothingImage>> | undefined
-  const previousImagePublicId = item.imagePublicId
-  if (req.file) {
-    uploadedImage = await uploadClothingImage(req.file.buffer)
-    item.imageUrl = uploadedImage.imageUrl
-    item.originalImageUrl = uploadedImage.originalImageUrl
-    item.imagePublicId = uploadedImage.publicId
-  }
 
   Object.assign(item, input)
   await item.save()
-
-  if (uploadedImage) {
-    await deleteClothingImage(previousImagePublicId)
-  }
-
   return sendSuccess(res, toPublicItem(item))
 }
 
 export const deleteClothingItem: RequestHandler = async (req, res) => {
   const query = getOwnedItemQuery(req)
-  const item = await ClothingItem.findOne(query).select('+imagePublicId')
+  const item = await ClothingItem.findOne(query).select(
+    '+imagePublicId +originalImagePublicId',
+  )
   if (!item) throw new AppError(404, 'Clothing item was not found.')
 
-  await deleteClothingImage(item.imagePublicId)
+  const imagePublicIds = [item.imagePublicId, item.originalImagePublicId].filter(
+    (publicId): publicId is string => Boolean(publicId),
+  )
+  await Promise.all(imagePublicIds.map((publicId) => deleteClothingImage(publicId)))
+  await ClothingAnalysis.deleteMany({
+    userId: requireUserId(req),
+    savedItemId: item._id,
+  })
   await item.deleteOne()
   return res.status(204).end()
 }

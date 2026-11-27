@@ -17,7 +17,10 @@ export interface StoredClothingImage {
   publicId: string
 }
 
-export async function uploadClothingImage(buffer: Buffer): Promise<StoredClothingImage> {
+async function uploadImageBuffer(
+  buffer: Buffer,
+  format?: 'png',
+): Promise<StoredClothingImage> {
   if (!cloudinaryConfigured) {
     throw new AppError(503, 'Image storage is unavailable. Configure Cloudinary first.')
   }
@@ -28,7 +31,11 @@ export async function uploadClothingImage(buffer: Buffer): Promise<StoredClothin
   }>((resolve, reject) => {
     cloudinary.uploader
       .upload_stream(
-        { folder: 'wardrobex/closet', resource_type: 'image' },
+        {
+          folder: 'wardrobex/closet',
+          resource_type: 'image',
+          ...(format ? { format } : {}),
+        },
         (error, result) => {
           if (error) {
             reject(new AppError(502, 'The clothing image could not be uploaded.'))
@@ -52,6 +59,16 @@ export async function uploadClothingImage(buffer: Buffer): Promise<StoredClothin
     originalImageUrl: uploaded.secure_url,
     publicId: uploaded.public_id,
   }
+}
+
+export async function uploadClothingImage(buffer: Buffer): Promise<StoredClothingImage> {
+  return uploadImageBuffer(buffer)
+}
+
+export async function uploadTransparentClothingImage(
+  buffer: Buffer,
+): Promise<StoredClothingImage> {
+  return uploadImageBuffer(buffer, 'png')
 }
 
 export async function deleteClothingImage(publicId: string): Promise<void> {

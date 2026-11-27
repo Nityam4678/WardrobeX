@@ -18,7 +18,13 @@ Password reset requires SMTP configuration. Without it, the forgot-password endp
 
 The protected wardrobe workspace lets signed-in users upload, search, filter, sort, view, edit, and remove clothing items. Wardrobe results are paginated and scoped to the authenticated account, with collection-wide item and category statistics. Clothing images are uploaded to Cloudinary; the optimized delivery image and original Cloudinary URL are stored with each item.
 
-Configure `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, and `CLOUDINARY_API_SECRET` in `backend/.env` to enable image uploads. They are optional for API startup, but image create/replace/delete operations return an explicit service error until all three values are configured. Uploads accept JPEG, PNG, WebP, or AVIF images up to 8 MB.
+Configure `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, and `CLOUDINARY_API_SECRET` in `backend/.env` to enable image uploads. They are optional for API startup; image analysis and Cloudinary asset cleanup return explicit service errors until all three values are configured. Uploads accept JPEG, PNG, WebP, or AVIF images up to 8 MB.
+
+## Phase 4: AI clothing recognition
+
+The wardrobe upload flow analyzes clothing before saving: the original is stored in Cloudinary, remove.bg returns a transparent PNG, the processed image is stored in Cloudinary, and Gemini Vision extracts structured attributes. Results are validated with Zod, cached per user and image hash to avoid repeated processing, and shown as editable suggestions before the user saves. Fabric is always presented as a visual estimate; the model can return `null` when it is not visually distinguishable.
+
+Configure `REMOVEBG_API_KEY` and `GEMINI_API_KEY` alongside the Cloudinary credentials. `GEMINI_MODEL` defaults to `gemini-2.5-flash`. Provider keys stay on the backend. The API rate-limits image analysis and reports missing provider configuration instead of falling back to fabricated recognition results.
 
 ### Authentication endpoints
 
@@ -33,11 +39,12 @@ Configure `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, and `CLOUDINARY_API_SEC
 | `POST`   | `/api/auth/reset-password`  | Set a new password with a one-time reset token.                                                                 |
 | `GET`    | `/api/users/profile`        | Read the authenticated user's profile.                                                                          |
 | `PUT`    | `/api/users/profile`        | Update the authenticated user's name.                                                                           |
-| `POST`   | `/api/wardrobe`             | Create a clothing item with multipart `data` JSON and `image` file fields.                                      |
+| `POST`   | `/api/wardrobe/upload`      | Save corrected clothing attributes using an `analysisId` returned by the AI endpoint.                           |
 | `GET`    | `/api/wardrobe`             | List owned items with `page`, `limit`, `search`, `category`, `color`, `season`, `occasion`, and `sort` filters. |
 | `GET`    | `/api/wardrobe/:id`         | Read one owned clothing item.                                                                                   |
-| `PUT`    | `/api/wardrobe/:id`         | Update item details and optionally replace its image.                                                           |
+| `PUT`    | `/api/wardrobe/:id`         | Update item details; replace images using the AI upload flow.                                                   |
 | `DELETE` | `/api/wardrobe/:id`         | Remove an owned item and its Cloudinary image.                                                                  |
+| `POST`   | `/api/ai/analyze-clothing`  | Upload an image for transparent-background processing and structured AI attribute suggestions.                  |
 
 ## Requirements
 
@@ -94,5 +101,8 @@ npm run format:check
 | `CLOUDINARY_CLOUD_NAME`       | Backend     | Cloudinary cloud name for clothing image storage.                              |
 | `CLOUDINARY_API_KEY`          | Backend     | Cloudinary API key.                                                            |
 | `CLOUDINARY_API_SECRET`       | Backend     | Cloudinary API secret; keep private and never expose to the frontend.          |
+| `REMOVEBG_API_KEY`            | Backend     | API key for transparent-background processing.                                 |
+| `GEMINI_API_KEY`              | Backend     | Gemini API key for clothing attribute recognition.                             |
+| `GEMINI_MODEL`                | Backend     | Gemini vision model; defaults to `gemini-2.5-flash`.                           |
 
 The API waits for MongoDB before listening and exits with an explicit error if it cannot connect. Production requires non-development JWT secrets. Never commit real secrets; local `.env` files are ignored by Git.

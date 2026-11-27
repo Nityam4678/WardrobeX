@@ -1,19 +1,18 @@
 import { Router } from 'express'
 import { authenticate } from '../middleware/authenticate.js'
-import { uploadClothingImage } from '../middleware/uploadImage.js'
 import {
-  createClothingItem,
   deleteClothingItem,
   getClothingItem,
   listClothingItems,
+  saveAnalyzedClothingItem,
   updateClothingItem,
 } from '../controllers/wardrobe.controller.js'
 
 export const wardrobeRouter = Router()
 
 wardrobeRouter.use(authenticate)
-wardrobeRouter.post('/', uploadClothingImage.single('image'), createClothingItem)
+wardrobeRouter.post('/upload', saveAnalyzedClothingItem)
 wardrobeRouter.get('/', listClothingItems)
 wardrobeRouter.get('/:id', getClothingItem)
-wardrobeRouter.put('/:id', uploadClothingImage.single('image'), updateClothingItem)
+wardrobeRouter.put('/:id', updateClothingItem)
 wardrobeRouter.delete('/:id', deleteClothingItem)
