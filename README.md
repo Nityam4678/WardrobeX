@@ -26,25 +26,34 @@ The wardrobe upload flow analyzes clothing before saving: the original is stored
 
 Configure `REMOVEBG_API_KEY` and `GEMINI_API_KEY` alongside the Cloudinary credentials. `GEMINI_MODEL` defaults to `gemini-2.5-flash`. Provider keys stay on the backend. The API rate-limits image analysis and reports missing provider configuration instead of falling back to fabricated recognition results.
 
+## Phase 5: Outfit recommendations
+
+The outfit engine assembles combinations deterministically from the signed-in user's tops, bottoms, footwear, layers, and accessories. It filters explicit occasion and season mismatches, scores formality, weather, color harmony, preferences, and recorded wear frequency, and avoids recent duplicate combinations. Users can mark a recommendation as worn; that history informs future ranking. Color harmony explanations and occasion/weather suitability are rule-based. Gemini is used only for styling tips and cannot select or change outfit pieces. If `GEMINI_API_KEY` is not configured, the response labels its tips as rule-based instead.
+
+`POST /api/outfits/generate` accepts an occasion, Celsius temperature, rain probability and humidity percentages, weather condition, and optional color/style/formality/favorite-item preferences. It returns up to five recommendations, including selected wardrobe item snapshots and 0–100 compatibility scores. `GET /api/outfits/recommendations` reads the authenticated user's recent recommendation history.
+
 ### Authentication endpoints
 
-| Method   | Path                        | Purpose                                                                                                         |
-| -------- | --------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| `POST`   | `/api/auth/register`        | Create an account and start a session.                                                                          |
-| `POST`   | `/api/auth/login`           | Authenticate and start a session.                                                                               |
-| `POST`   | `/api/auth/refresh`         | Rotate the refresh cookie and issue a new access token.                                                         |
-| `POST`   | `/api/auth/logout`          | Revoke the current refresh token and clear its cookie.                                                          |
-| `GET`    | `/api/auth/me`              | Return the authenticated user's profile.                                                                        |
-| `POST`   | `/api/auth/forgot-password` | Request a reset link (SMTP required).                                                                           |
-| `POST`   | `/api/auth/reset-password`  | Set a new password with a one-time reset token.                                                                 |
-| `GET`    | `/api/users/profile`        | Read the authenticated user's profile.                                                                          |
-| `PUT`    | `/api/users/profile`        | Update the authenticated user's name.                                                                           |
-| `POST`   | `/api/wardrobe/upload`      | Save corrected clothing attributes using an `analysisId` returned by the AI endpoint.                           |
-| `GET`    | `/api/wardrobe`             | List owned items with `page`, `limit`, `search`, `category`, `color`, `season`, `occasion`, and `sort` filters. |
-| `GET`    | `/api/wardrobe/:id`         | Read one owned clothing item.                                                                                   |
-| `PUT`    | `/api/wardrobe/:id`         | Update item details; replace images using the AI upload flow.                                                   |
-| `DELETE` | `/api/wardrobe/:id`         | Remove an owned item and its Cloudinary image.                                                                  |
-| `POST`   | `/api/ai/analyze-clothing`  | Upload an image for transparent-background processing and structured AI attribute suggestions.                  |
+| Method   | Path                                    | Purpose                                                                                                         |
+| -------- | --------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `POST`   | `/api/auth/register`                    | Create an account and start a session.                                                                          |
+| `POST`   | `/api/auth/login`                       | Authenticate and start a session.                                                                               |
+| `POST`   | `/api/auth/refresh`                     | Rotate the refresh cookie and issue a new access token.                                                         |
+| `POST`   | `/api/auth/logout`                      | Revoke the current refresh token and clear its cookie.                                                          |
+| `GET`    | `/api/auth/me`                          | Return the authenticated user's profile.                                                                        |
+| `POST`   | `/api/auth/forgot-password`             | Request a reset link (SMTP required).                                                                           |
+| `POST`   | `/api/auth/reset-password`              | Set a new password with a one-time reset token.                                                                 |
+| `GET`    | `/api/users/profile`                    | Read the authenticated user's profile.                                                                          |
+| `PUT`    | `/api/users/profile`                    | Update the authenticated user's name.                                                                           |
+| `POST`   | `/api/wardrobe/upload`                  | Save corrected clothing attributes using an `analysisId` returned by the AI endpoint.                           |
+| `GET`    | `/api/wardrobe`                         | List owned items with `page`, `limit`, `search`, `category`, `color`, `season`, `occasion`, and `sort` filters. |
+| `GET`    | `/api/wardrobe/:id`                     | Read one owned clothing item.                                                                                   |
+| `PUT`    | `/api/wardrobe/:id`                     | Update item details; replace images using the AI upload flow.                                                   |
+| `DELETE` | `/api/wardrobe/:id`                     | Remove an owned item and its Cloudinary image.                                                                  |
+| `POST`   | `/api/ai/analyze-clothing`              | Upload an image for transparent-background processing and structured AI attribute suggestions.                  |
+| `POST`   | `/api/outfits/generate`                 | Generate up to five scored, weather- and occasion-aware outfit recommendations from the owned wardrobe.         |
+| `GET`    | `/api/outfits/recommendations`          | Read recent outfit recommendations for the authenticated user.                                                  |
+| `POST`   | `/api/outfits/recommendations/:id/worn` | Mark an owned recommendation as worn to inform future wear-frequency ranking.                                   |
 
 ## Requirements
 

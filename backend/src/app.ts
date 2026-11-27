@@ -7,6 +7,7 @@ import { errorHandler } from './middleware/errorHandler.js'
 import { authRouter } from './routes/auth.routes.js'
 import { aiRouter } from './routes/ai.routes.js'
 import { healthRouter } from './routes/health.routes.js'
+import { outfitsRouter } from './routes/outfits.routes.js'
 import { usersRouter } from './routes/users.routes.js'
 import { wardrobeRouter } from './routes/wardrobe.routes.js'
 
@@ -29,4 +30,5 @@ app.use('/api/ai', aiRouter)
 app.use('/api/auth', authRouter)
 app.use('/api/users', usersRouter)
 app.use('/api/wardrobe', wardrobeRouter)
+app.use('/api/outfits', outfitsRouter)
 app.use(errorHandler)

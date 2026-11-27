@@ -81,6 +81,15 @@ export function AppLayout() {
             <Shirt aria-hidden="true" size={17} strokeWidth={1.7} />
             My wardrobe
           </Link>
+          <Link
+            aria-current={location.pathname === '/outfits' ? 'page' : undefined}
+            className={`sidebar-link${location.pathname === '/outfits' ? ' is-current' : ''}`}
+            onClick={closeNavigation}
+            to="/outfits"
+          >
+            <Sparkles aria-hidden="true" size={17} strokeWidth={1.7} />
+            Outfit ideas
+          </Link>
           {navigation.map(({ label, href, icon: Icon }, index) => (
             <a
               aria-current={location.pathname === '/' && index === 0 ? 'page' : undefined}
