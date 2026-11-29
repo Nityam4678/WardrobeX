@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => ({
   generateOutfits: vi.fn(),
   getOutfitRecommendations: vi.fn(),
   markOutfitWorn: vi.fn(),
+  setRecommendationFavorite: vi.fn(),
   getWardrobe: vi.fn(),
 }))
 
@@ -15,6 +16,7 @@ vi.mock('../services/outfits.js', () => ({
   generateOutfits: mocks.generateOutfits,
   getOutfitRecommendations: mocks.getOutfitRecommendations,
   markOutfitWorn: mocks.markOutfitWorn,
+  setRecommendationFavorite: mocks.setRecommendationFavorite,
   outfitOccasions: [
     'College',
     'Office',
@@ -82,6 +84,7 @@ const recommendation = {
   weatherSuitability: 'Suitable for 20°C.',
   stylingTips: ['Keep the shirt tucked for a polished finish.'],
   stylingTipsSource: 'ai',
+  isFavorite: false,
   wornAt: null,
   createdAt: '2026-11-27T10:00:00.000Z',
 }
@@ -118,6 +121,7 @@ describe('outfit recommendation page', () => {
     mocks.markOutfitWorn.mockResolvedValue({
       id: recommendation.id,
       wornAt: '2026-11-27T11:00:00.000Z',
+      occasion: 'Office',
     })
   })
 
@@ -159,8 +163,16 @@ describe('outfit recommendation page', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /mark as worn/i }))
     await waitFor(() =>
-      expect(mocks.markOutfitWorn).toHaveBeenCalledWith(recommendation.id),
+      expect(mocks.markOutfitWorn).toHaveBeenCalledWith(
+        recommendation.id,
+        expect.objectContaining({
+          occasion: 'Office',
+          wornAt: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T/),
+        }),
+      ),
     )
-    expect(await screen.findByRole('button', { name: 'Worn' })).toBeTruthy()
+    expect(
+      await screen.findByRole('button', { name: /record another wear/i }),
+    ).toBeTruthy()
   })
 })

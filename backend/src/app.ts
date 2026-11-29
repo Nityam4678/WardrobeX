@@ -5,6 +5,7 @@ import express from 'express'
 import { env } from './config/env.js'
 import { errorHandler } from './middleware/errorHandler.js'
 import { authRouter } from './routes/auth.routes.js'
+import { analyticsRouter } from './routes/analytics.routes.js'
 import { aiRouter } from './routes/ai.routes.js'
 import { healthRouter } from './routes/health.routes.js'
 import { outfitsRouter } from './routes/outfits.routes.js'
@@ -35,4 +36,5 @@ app.use('/api/wardrobe', wardrobeRouter)
 app.use('/api/outfits', outfitsRouter)
 app.use('/api/shopping', shoppingRouter)
 app.use('/api/weather', weatherRouter)
+app.use('/api/analytics', analyticsRouter)
 app.use(errorHandler)

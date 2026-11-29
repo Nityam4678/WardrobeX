@@ -38,6 +38,7 @@ export interface OutfitRecommendationRecord {
   weatherSuitability: string
   stylingTips: string[]
   stylingTipsSource: 'ai' | 'rules'
+  isFavorite: boolean
   wornAt: Date | null
   createdAt?: Date
   updatedAt?: Date
@@ -100,6 +101,7 @@ const outfitRecommendationSchema = new Schema<OutfitRecommendationRecord>(
     weatherSuitability: { type: String, required: true },
     stylingTips: { type: [String], required: true },
     stylingTipsSource: { type: String, enum: ['ai', 'rules'], required: true },
+    isFavorite: { type: Boolean, default: false },
     wornAt: { type: Date, default: null },
   },
   { timestamps: true },
@@ -107,6 +109,7 @@ const outfitRecommendationSchema = new Schema<OutfitRecommendationRecord>(
 
 outfitRecommendationSchema.index({ userId: 1, createdAt: -1 })
 outfitRecommendationSchema.index({ userId: 1, wornAt: 1 })
+outfitRecommendationSchema.index({ userId: 1, isFavorite: 1, createdAt: -1 })
 
 export const OutfitRecommendation = model<OutfitRecommendationRecord>(
   'OutfitRecommendation',

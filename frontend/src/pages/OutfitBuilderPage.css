@@ -570,6 +570,93 @@
   font-weight: 500;
 }
 
+.builder-history {
+  background: #fffefa;
+  border: 1px solid var(--line);
+  margin-bottom: 15px;
+  padding: 17px;
+}
+
+.builder-history-fields {
+  display: flex;
+  gap: 8px;
+}
+
+.builder-history-fields label {
+  color: #77756b;
+  display: grid;
+  font-size: 8px;
+  gap: 5px;
+}
+
+.builder-history-fields input,
+.builder-history-fields select {
+  background: #fff;
+  border: 1px solid #dedbd2;
+  color: var(--ink);
+  font: inherit;
+  font-size: 9px;
+  min-height: 32px;
+  padding: 6px 8px;
+}
+
+.builder-history-list {
+  display: grid;
+  margin-top: 13px;
+}
+
+.builder-history-row {
+  align-items: center;
+  border-top: 1px solid #efede7;
+  display: flex;
+  gap: 10px;
+  min-height: 51px;
+  padding: 7px 0;
+}
+
+.builder-history-edit {
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  display: grid;
+  flex: 1;
+  gap: 4px;
+  min-width: 0;
+  padding: 4px 0;
+  text-align: left;
+}
+
+.builder-history-edit strong {
+  color: #494a42;
+  font-size: 10px;
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.builder-history-edit span {
+  color: #929087;
+  font-size: 8px;
+}
+
+.builder-history-wear {
+  background: #45483f;
+  border: 0;
+  color: #fff;
+  cursor: pointer;
+  font: inherit;
+  font-size: 8px;
+  min-height: 32px;
+  padding: 0 11px;
+}
+
+.builder-history-wear:disabled,
+.builder-history-favorite:disabled {
+  cursor: wait;
+  opacity: 0.6;
+}
+
 @media (max-width: 1120px) {
   .builder-workspace {
     grid-template-columns: minmax(210px, 280px) minmax(0, 1fr);
@@ -722,5 +809,27 @@
   .builder-slot {
     min-height: 132px;
     padding: 8px;
+  }
+
+  .builder-history > .builder-section-heading {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .builder-history-fields {
+    width: 100%;
+  }
+
+  .builder-history-fields label {
+    flex: 1;
+  }
+
+  .builder-history-row {
+    gap: 6px;
+  }
+
+  .builder-history-wear {
+    padding: 0 7px;
   }
 }

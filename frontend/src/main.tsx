@@ -1,4 +1,4 @@
-import { StrictMode } from 'react'
+import { lazy, StrictMode, Suspense } from 'react'
 import { createRoot } from 'react-dom/client'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { BrowserRouter, Route, Routes } from 'react-router-dom'
@@ -16,6 +16,12 @@ import { RegisterPage } from './pages/RegisterPage.tsx'
 import { ResetPasswordPage } from './pages/ResetPasswordPage.tsx'
 import { ShoppingPage } from './pages/ShoppingPage.tsx'
 import { WardrobePage } from './pages/WardrobePage.tsx'
+
+export const AnalyticsPage = lazy(() =>
+  import('./pages/AnalyticsPage.tsx').then((module) => ({
+    default: module.AnalyticsPage,
+  })),
+)
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -66,6 +72,24 @@ createRoot(document.getElementById('root')!).render(
               </Route>
               <Route element={<AppLayout />} path="/shopping">
                 <Route element={<ShoppingPage />} index />
+              </Route>
+              <Route element={<AppLayout />} path="/analytics">
+                <Route
+                  element={
+                    <Suspense
+                      fallback={
+                        <main className="analytics-page">
+                          <p className="analytics-loading" role="status">
+                            Loading wardrobe insights…
+                          </p>
+                        </main>
+                      }
+                    >
+                      <AnalyticsPage />
+                    </Suspense>
+                  }
+                  index
+                />
               </Route>
             </Route>
             <Route

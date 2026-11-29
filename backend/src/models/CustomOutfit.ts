@@ -23,6 +23,7 @@ export interface CustomOutfitRecord {
   name: string
   slots: CustomOutfitSlots
   score: number
+  isFavorite: boolean
   createdAt?: Date
   updatedAt?: Date
 }
@@ -46,10 +47,12 @@ const customOutfitSchema = new Schema<CustomOutfitRecord>(
     name: { type: String, trim: true, required: true, maxlength: 60 },
     slots: { type: slotsSchema, required: true },
     score: { type: Number, min: 0, max: 100, required: true },
+    isFavorite: { type: Boolean, default: false },
   },
   { timestamps: true },
 )
 
 customOutfitSchema.index({ userId: 1, updatedAt: -1 })
+customOutfitSchema.index({ userId: 1, isFavorite: 1, updatedAt: -1 })
 
 export const CustomOutfit = model<CustomOutfitRecord>('CustomOutfit', customOutfitSchema)

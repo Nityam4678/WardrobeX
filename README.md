@@ -56,37 +56,51 @@ Amazon catalog results are retained only for up to 23 hours and then excluded fr
 
 `POST /api/shopping/missing-items` accepts one or more owned `itemIds`, plus optional `brand`, `minPrice`, and `maxPrice` filters in INR. It returns missing slots, closet alternatives, and (when configured) verified live Amazon listings. `GET /api/shopping/recommendations` returns the authenticated user's unexpired shopping-match history. Shopping data is stored separately from clothing inventory and never creates wardrobe items.
 
+## Phase 9: Outfit history and wardrobe analytics
+
+The protected wardrobe insights dashboard summarizes the signed-in user's collection, saved looks, favorites, recorded outfit wears, category and color distribution, and wardrobe utilization. Utilization is the percentage of current wardrobe pieces worn at least once; wear counts are separate repeatable events and remain associated with the outfit snapshot and date even if the outfit is later edited. The dashboard also surfaces the most-used, least-used, and forgotten items (never worn or not worn for 90 days), plus recent occasions.
+
+Generated recommendations and saved custom outfits can be favorited. Both workflows can record repeat wears with a selected past date and occasion. The API stores these in a separate `OutfitWearEvent` collection; legacy generated-outfit wear dates are included in analytics without double-counting once the corresponding event has been recorded. All history, favorites, usage, and breakdowns are scoped to the authenticated user.
+
+`GET /api/analytics/overview`, `GET /api/analytics/wardrobe`, and `GET /api/analytics/usage` provide dashboard metrics, breakdowns, and wear history. `POST /api/outfits/recommendations/:id/worn` records a generated outfit wear; `POST /api/outfits/:id/worn` records a saved custom outfit wear and requires an occasion. Both accept an optional ISO-8601 past `wornAt`. `PATCH /api/outfits/recommendations/:id/favorite` and `PATCH /api/outfits/:id/favorite` accept `{ "favorite": true }` or `{ "favorite": false }`.
+
 ### Authentication endpoints
 
-| Method   | Path                                    | Purpose                                                                                                         |
-| -------- | --------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| `POST`   | `/api/auth/register`                    | Create an account and start a session.                                                                          |
-| `POST`   | `/api/auth/login`                       | Authenticate and start a session.                                                                               |
-| `POST`   | `/api/auth/refresh`                     | Rotate the refresh cookie and issue a new access token.                                                         |
-| `POST`   | `/api/auth/logout`                      | Revoke the current refresh token and clear its cookie.                                                          |
-| `GET`    | `/api/auth/me`                          | Return the authenticated user's profile.                                                                        |
-| `POST`   | `/api/auth/forgot-password`             | Request a reset link (SMTP required).                                                                           |
-| `POST`   | `/api/auth/reset-password`              | Set a new password with a one-time reset token.                                                                 |
-| `GET`    | `/api/users/profile`                    | Read the authenticated user's profile.                                                                          |
-| `PUT`    | `/api/users/profile`                    | Update the authenticated user's name.                                                                           |
-| `POST`   | `/api/wardrobe/upload`                  | Save corrected clothing attributes using an `analysisId` returned by the AI endpoint.                           |
-| `GET`    | `/api/wardrobe`                         | List owned items with `page`, `limit`, `search`, `category`, `color`, `season`, `occasion`, and `sort` filters. |
-| `GET`    | `/api/wardrobe/:id`                     | Read one owned clothing item.                                                                                   |
-| `PUT`    | `/api/wardrobe/:id`                     | Update item details; replace images using the AI upload flow.                                                   |
-| `DELETE` | `/api/wardrobe/:id`                     | Remove an owned item and its Cloudinary image.                                                                  |
-| `POST`   | `/api/ai/analyze-clothing`              | Upload an image for transparent-background processing and structured AI attribute suggestions.                  |
-| `POST`   | `/api/outfits/generate`                 | Generate up to five scored, weather- and occasion-aware outfit recommendations from the owned wardrobe.         |
-| `GET`    | `/api/outfits/recommendations`          | Read recent outfit recommendations for the authenticated user.                                                  |
-| `POST`   | `/api/outfits/recommendations/:id/worn` | Mark an owned recommendation as worn to inform future wear-frequency ranking.                                   |
-| `POST`   | `/api/outfits`                          | Save a custom outfit after validating owner-scoped item references and slot categories.                         |
-| `GET`    | `/api/outfits`                          | List the authenticated user's saved custom outfits.                                                             |
-| `GET`    | `/api/outfits/:id`                      | Read one owned custom outfit.                                                                                   |
-| `PUT`    | `/api/outfits/:id`                      | Update an owned custom outfit and recalculate its compatibility score.                                          |
-| `DELETE` | `/api/outfits/:id`                      | Delete an owned custom outfit.                                                                                  |
-| `GET`    | `/api/weather/current`                  | Read current conditions for a city or a permission-approved coordinate pair.                                    |
-| `GET`    | `/api/weather/forecast`                 | Read a daily forecast for a city or a permission-approved coordinate pair.                                      |
-| `POST`   | `/api/shopping/missing-items`           | Analyze an owned outfit, identify missing slots, and search eligible live catalog listings.                     |
-| `GET`    | `/api/shopping/recommendations`         | Read recent, unexpired shopping matches for the authenticated user.                                             |
+| Method   | Path                                        | Purpose                                                                                                         |
+| -------- | ------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `POST`   | `/api/auth/register`                        | Create an account and start a session.                                                                          |
+| `POST`   | `/api/auth/login`                           | Authenticate and start a session.                                                                               |
+| `POST`   | `/api/auth/refresh`                         | Rotate the refresh cookie and issue a new access token.                                                         |
+| `POST`   | `/api/auth/logout`                          | Revoke the current refresh token and clear its cookie.                                                          |
+| `GET`    | `/api/auth/me`                              | Return the authenticated user's profile.                                                                        |
+| `POST`   | `/api/auth/forgot-password`                 | Request a reset link (SMTP required).                                                                           |
+| `POST`   | `/api/auth/reset-password`                  | Set a new password with a one-time reset token.                                                                 |
+| `GET`    | `/api/users/profile`                        | Read the authenticated user's profile.                                                                          |
+| `PUT`    | `/api/users/profile`                        | Update the authenticated user's name.                                                                           |
+| `POST`   | `/api/wardrobe/upload`                      | Save corrected clothing attributes using an `analysisId` returned by the AI endpoint.                           |
+| `GET`    | `/api/wardrobe`                             | List owned items with `page`, `limit`, `search`, `category`, `color`, `season`, `occasion`, and `sort` filters. |
+| `GET`    | `/api/wardrobe/:id`                         | Read one owned clothing item.                                                                                   |
+| `PUT`    | `/api/wardrobe/:id`                         | Update item details; replace images using the AI upload flow.                                                   |
+| `DELETE` | `/api/wardrobe/:id`                         | Remove an owned item and its Cloudinary image.                                                                  |
+| `POST`   | `/api/ai/analyze-clothing`                  | Upload an image for transparent-background processing and structured AI attribute suggestions.                  |
+| `POST`   | `/api/outfits/generate`                     | Generate up to five scored, weather- and occasion-aware outfit recommendations from the owned wardrobe.         |
+| `GET`    | `/api/outfits/recommendations`              | Read recent outfit recommendations for the authenticated user.                                                  |
+| `POST`   | `/api/outfits/recommendations/:id/worn`     | Mark an owned recommendation as worn to inform future wear-frequency ranking.                                   |
+| `PATCH`  | `/api/outfits/recommendations/:id/favorite` | Add or remove an owned recommendation from favorites.                                                           |
+| `POST`   | `/api/outfits/:id/worn`                     | Record a wear of an owned saved outfit with a date and occasion.                                                |
+| `PATCH`  | `/api/outfits/:id/favorite`                 | Add or remove an owned saved outfit from favorites.                                                             |
+| `POST`   | `/api/outfits`                              | Save a custom outfit after validating owner-scoped item references and slot categories.                         |
+| `GET`    | `/api/outfits`                              | List the authenticated user's saved custom outfits.                                                             |
+| `GET`    | `/api/outfits/:id`                          | Read one owned custom outfit.                                                                                   |
+| `PUT`    | `/api/outfits/:id`                          | Update an owned custom outfit and recalculate its compatibility score.                                          |
+| `DELETE` | `/api/outfits/:id`                          | Delete an owned custom outfit.                                                                                  |
+| `GET`    | `/api/weather/current`                      | Read current conditions for a city or a permission-approved coordinate pair.                                    |
+| `GET`    | `/api/weather/forecast`                     | Read a daily forecast for a city or a permission-approved coordinate pair.                                      |
+| `POST`   | `/api/shopping/missing-items`               | Analyze an owned outfit, identify missing slots, and search eligible live catalog listings.                     |
+| `GET`    | `/api/shopping/recommendations`             | Read recent, unexpired shopping matches for the authenticated user.                                             |
+| `GET`    | `/api/analytics/overview`                   | Return user-scoped wardrobe, saved outfit, favorite, wear, and utilization metrics.                             |
+| `GET`    | `/api/analytics/wardrobe`                   | Return user-scoped category and color distributions plus utilization.                                           |
+| `GET`    | `/api/analytics/usage`                      | Return most-/least-used and forgotten pieces with recent wear history.                                          |
 
 ## Requirements
 

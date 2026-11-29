@@ -12,11 +12,16 @@ import {
   type CustomOutfitSlotName,
   type CustomOutfitSlots,
 } from '../models/CustomOutfit.js'
+import { OutfitWearEvent } from '../models/OutfitWearEvent.js'
 import { requireUserId } from '../middleware/authenticate.js'
 import { calculateCustomOutfitScore } from '../services/customOutfitScore.js'
 import { AppError } from '../utils/AppError.js'
 import { sendSuccess } from '../utils/apiResponse.js'
 import { validateBody } from '../utils/validateBody.js'
+import {
+  customOutfitWearBodySchema,
+  favoriteOutfitBodySchema,
+} from '../validators/analytics.validators.js'
 import {
   customOutfitBodySchema,
   customOutfitParamsSchema,
@@ -116,6 +121,7 @@ function toPublicCustomOutfit(
       footwear: getItemForSlot('footwear'),
       accessories: getItemForSlot('accessories'),
     }),
+    isFavorite: outfit.isFavorite,
     slots: Object.fromEntries(
       customOutfitSlotNames.map((slot) => {
         const item = getItemForSlot(slot)
@@ -201,4 +207,48 @@ export const deleteCustomOutfit: RequestHandler = async (req, res) => {
   const outfit = await CustomOutfit.findOneAndDelete(getOwnedOutfitQuery(req))
   if (!outfit) throw new AppError(404, 'Saved outfit was not found.')
   return res.status(204).end()
+}
+
+export const setCustomOutfitFavorite: RequestHandler = async (req, res) => {
+  const query = getOwnedOutfitQuery(req)
+  const { favorite } = validateBody(favoriteOutfitBodySchema, req.body)
+  const outfit = await CustomOutfit.findOneAndUpdate(
+    query,
+    { $set: { isFavorite: favorite } },
+    { new: true, runValidators: true },
+  )
+  if (!outfit) throw new AppError(404, 'Saved outfit was not found.')
+  return sendSuccess(res, { id: outfit.id, isFavorite: outfit.isFavorite })
+}
+
+export const recordCustomOutfitWorn: RequestHandler = async (req, res) => {
+  const query = getOwnedOutfitQuery(req)
+  const input = validateBody(customOutfitWearBodySchema, req.body)
+  const outfit = await CustomOutfit.findOne(query)
+  if (!outfit) throw new AppError(404, 'Saved outfit was not found.')
+
+  const wornAt = input.wornAt ? new Date(input.wornAt) : new Date()
+  const itemIds = customOutfitSlotNames.flatMap((slot) => {
+    const itemId = outfit.slots[slot]
+    return itemId ? [itemId] : []
+  })
+  const event = await OutfitWearEvent.create({
+    userId: outfit.userId,
+    outfitType: 'custom',
+    outfitId: outfit._id,
+    outfitName: outfit.name,
+    itemIds,
+    occasion: input.occasion,
+    wornAt,
+  })
+  return sendSuccess(
+    res,
+    {
+      id: outfit.id,
+      wornAt: wornAt.toISOString(),
+      occasion: input.occasion,
+      eventId: event.id,
+    },
+    201,
+  )
 }

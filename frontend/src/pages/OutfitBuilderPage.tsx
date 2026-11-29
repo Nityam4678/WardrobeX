@@ -18,6 +18,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   Check,
   CircleAlert,
+  Heart,
   GripVertical,
   Plus,
   RotateCcw,
@@ -33,11 +34,15 @@ import {
   customOutfitSlotNames,
   deleteCustomOutfit,
   getCustomOutfits,
+  recordCustomOutfitWorn,
+  setCustomOutfitFavorite,
   updateCustomOutfit,
   type CustomOutfit,
   type CustomOutfitInput,
   type CustomOutfitSlotItemIds,
   type CustomOutfitSlotName,
+  type OutfitGenerationInput,
+  outfitOccasions,
 } from '../services/outfits'
 import { getWardrobe, type ClothingItem } from '../services/wardrobe'
 import { calculateCustomOutfitScore } from '../utils/customOutfitScore'
@@ -100,6 +105,17 @@ function toInputSlots(slots: BuilderSlots): CustomOutfitSlotItemIds {
 
 function isCustomOutfitSlotName(value: string): value is CustomOutfitSlotName {
   return customOutfitSlotNames.some((slot) => slot === value)
+}
+
+function localDateInputValue(): string {
+  const date = new Date()
+  return new Date(date.getTime() - date.getTimezoneOffset() * 60_000)
+    .toISOString()
+    .slice(0, 10)
+}
+
+function isOutfitOccasion(value: string): value is OutfitGenerationInput['occasion'] {
+  return outfitOccasions.some((occasion) => occasion === value)
 }
 
 function DragWardrobeItem({
@@ -211,6 +227,9 @@ export function OutfitBuilderPage() {
   const [activeItem, setActiveItem] = useState<ClothingItem | null>(null)
   const [message, setMessage] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [wearDate, setWearDate] = useState(localDateInputValue)
+  const [wearOccasion, setWearOccasion] =
+    useState<OutfitGenerationInput['occasion']>('College')
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
@@ -248,6 +267,32 @@ export function OutfitBuilderPage() {
     },
     onError: (deleteError) => {
       setError(getApiErrorMessage(deleteError, 'Unable to delete this outfit.'))
+    },
+  })
+  const favoriteMutation = useMutation({
+    mutationFn: ({ id, favorite }: { id: string; favorite: boolean }) =>
+      setCustomOutfitFavorite(id, favorite),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['custom-outfits'] })
+      void queryClient.invalidateQueries({ queryKey: ['analytics-dashboard'] })
+    },
+    onError: (favoriteError) => {
+      setError(getApiErrorMessage(favoriteError, 'Unable to update this favorite.'))
+    },
+  })
+  const wearMutation = useMutation({
+    mutationFn: (id: string) =>
+      recordCustomOutfitWorn(id, {
+        wornAt: new Date(`${wearDate}T12:00:00`).toISOString(),
+        occasion: wearOccasion,
+      }),
+    onSuccess: () => {
+      setMessage('Wear added to your outfit history.')
+      setError(null)
+      void queryClient.invalidateQueries({ queryKey: ['analytics-dashboard'] })
+    },
+    onError: (wearError) => {
+      setError(getApiErrorMessage(wearError, 'Unable to record this wear.'))
     },
   })
 
@@ -430,6 +475,80 @@ export function OutfitBuilderPage() {
           </button>
         )}
       </section>
+
+      {customOutfitsQuery.data?.outfits.length ? (
+        <section aria-label="Saved outfit history controls" className="builder-history">
+          <div className="builder-section-heading">
+            <div>
+              <p className="builder-eyebrow">KEEP YOUR FAVORITES CLOSE</p>
+              <h2>Saved looks</h2>
+            </div>
+            <div className="builder-history-fields">
+              <label>
+                Wear date
+                <input
+                  max={localDateInputValue()}
+                  onChange={(event) => setWearDate(event.target.value)}
+                  type="date"
+                  value={wearDate}
+                />
+              </label>
+              <label>
+                Occasion
+                <select
+                  onChange={(event) => {
+                    if (isOutfitOccasion(event.target.value)) {
+                      setWearOccasion(event.target.value)
+                    }
+                  }}
+                  value={wearOccasion}
+                >
+                  {outfitOccasions.map((value) => (
+                    <option key={value}>{value}</option>
+                  ))}
+                </select>
+              </label>
+            </div>
+          </div>
+          <div className="builder-history-list">
+            {customOutfitsQuery.data.outfits.map((outfit) => (
+              <article className="builder-history-row" key={outfit.id}>
+                <button
+                  className="builder-history-edit"
+                  onClick={() => loadSavedOutfit(outfit)}
+                  type="button"
+                >
+                  <strong>{outfit.name}</strong>
+                  <span>{outfit.score} / 100 · edit look</span>
+                </button>
+                <button
+                  aria-label={`${outfit.isFavorite ? 'Remove' : 'Add'} ${outfit.name} ${outfit.isFavorite ? 'from' : 'to'} favorites`}
+                  aria-pressed={outfit.isFavorite}
+                  className={`builder-history-favorite${outfit.isFavorite ? ' is-favorite' : ''}`}
+                  disabled={favoriteMutation.isPending}
+                  onClick={() =>
+                    favoriteMutation.mutate({
+                      id: outfit.id,
+                      favorite: !outfit.isFavorite,
+                    })
+                  }
+                  type="button"
+                >
+                  <Heart aria-hidden="true" size={16} />
+                </button>
+                <button
+                  className="builder-history-wear"
+                  disabled={wearMutation.isPending || !wearDate}
+                  onClick={() => wearMutation.mutate(outfit.id)}
+                  type="button"
+                >
+                  {wearMutation.isPending ? 'Saving…' : 'Record wear'}
+                </button>
+              </article>
+            ))}
+          </div>
+        </section>
+      ) : null}
 
       {(error || wardrobeQuery.isError || customOutfitsQuery.isError) && (
         <p className="builder-alert" role="alert">

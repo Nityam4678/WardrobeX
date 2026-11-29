@@ -55,6 +55,7 @@ export interface OutfitRecommendation {
   weatherSuitability: string
   stylingTips: string[]
   stylingTipsSource: 'ai' | 'rules'
+  isFavorite: boolean
   wornAt: string | null
   createdAt: string
 }
@@ -85,6 +86,7 @@ export interface CustomOutfit {
   id: string
   name: string
   score: number
+  isFavorite: boolean
   slots: CustomOutfitSlots
   createdAt: string
   updatedAt: string
@@ -121,9 +123,25 @@ export async function getOutfitRecommendations(
 
 export async function markOutfitWorn(
   id: string,
-): Promise<{ id: string; wornAt: string }> {
-  const { data } = await api.post<ApiResponse<{ id: string; wornAt: string }>>(
-    `/outfits/recommendations/${id}/worn`,
+  input: { wornAt?: string; occasion?: OutfitGenerationInput['occasion'] } = {},
+): Promise<{ id: string; wornAt: string; occasion: OutfitGenerationInput['occasion'] }> {
+  const { data } = await api.post<
+    ApiResponse<{
+      id: string
+      wornAt: string
+      occasion: OutfitGenerationInput['occasion']
+    }>
+  >(`/outfits/recommendations/${id}/worn`, input)
+  return data.data
+}
+
+export async function setRecommendationFavorite(
+  id: string,
+  favorite: boolean,
+): Promise<{ id: string; isFavorite: boolean }> {
+  const { data } = await api.patch<ApiResponse<{ id: string; isFavorite: boolean }>>(
+    `/outfits/recommendations/${id}/favorite`,
+    { favorite },
   )
   return data.data
 }
@@ -155,4 +173,29 @@ export async function updateCustomOutfit(
 
 export async function deleteCustomOutfit(id: string): Promise<void> {
   await api.delete(`/outfits/${id}`)
+}
+
+export async function setCustomOutfitFavorite(
+  id: string,
+  favorite: boolean,
+): Promise<{ id: string; isFavorite: boolean }> {
+  const { data } = await api.patch<ApiResponse<{ id: string; isFavorite: boolean }>>(
+    `/outfits/${id}/favorite`,
+    { favorite },
+  )
+  return data.data
+}
+
+export async function recordCustomOutfitWorn(
+  id: string,
+  input: { wornAt: string; occasion: OutfitGenerationInput['occasion'] },
+): Promise<{ id: string; wornAt: string; occasion: OutfitGenerationInput['occasion'] }> {
+  const { data } = await api.post<
+    ApiResponse<{
+      id: string
+      wornAt: string
+      occasion: OutfitGenerationInput['occasion']
+    }>
+  >(`/outfits/${id}/worn`, input)
+  return data.data
 }

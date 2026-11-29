@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import {
   ArrowUpRight,
+  BarChart3,
   House,
   LogOut,
   Menu,
@@ -109,6 +110,15 @@ export function AppLayout() {
           >
             <ShoppingBag aria-hidden="true" size={17} strokeWidth={1.7} />
             Shop missing pieces
+          </Link>
+          <Link
+            aria-current={location.pathname === '/analytics' ? 'page' : undefined}
+            className={`sidebar-link${location.pathname === '/analytics' ? ' is-current' : ''}`}
+            onClick={closeNavigation}
+            to="/analytics"
+          >
+            <BarChart3 aria-hidden="true" size={17} strokeWidth={1.7} />
+            Wardrobe insights
           </Link>
           {navigation.map(({ label, href, icon: Icon }, index) => (
             <a

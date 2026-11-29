@@ -4,6 +4,7 @@ import {
   ArrowRight,
   Check,
   CloudRain,
+  Heart,
   Shirt,
   Sparkles,
   Sun,
@@ -16,6 +17,7 @@ import {
   generateOutfits,
   getOutfitRecommendations,
   markOutfitWorn,
+  setRecommendationFavorite,
   outfitOccasions,
   type OutfitGenerationInput,
   type OutfitRecommendation,
@@ -44,6 +46,12 @@ function updateRecommendation(
   return { ...recommendation, wornAt }
 }
 
+function localDateInputValue(): string {
+  const date = new Date()
+  const offset = date.getTimezoneOffset()
+  return new Date(date.getTime() - offset * 60_000).toISOString().slice(0, 10)
+}
+
 function isOutfitOccasion(value: string): value is OutfitGenerationInput['occasion'] {
   return outfitOccasions.some((occasion) => occasion === value)
 }
@@ -64,6 +72,10 @@ export function OutfitsPage() {
     OutfitRecommendation[] | null
   >(null)
   const [wornError, setWornError] = useState<string | null>(null)
+  const [wearDate, setWearDate] = useState(localDateInputValue)
+  const [wearOccasion, setWearOccasion] =
+    useState<OutfitGenerationInput['occasion']>('College')
+  const [favoriteError, setFavoriteError] = useState<string | null>(null)
 
   const wardrobeQuery = useQuery({
     queryKey: ['wardrobe', 'outfit-picker'],
@@ -78,12 +90,17 @@ export function OutfitsPage() {
     mutationFn: (input: OutfitGenerationInput) => generateOutfits(input),
     onSuccess: (result) => {
       setGeneratedRecommendations(result.recommendations)
+      setWearOccasion(result.recommendations[0]?.occasion ?? occasion)
       setWornError(null)
       void queryClient.invalidateQueries({ queryKey: ['outfit-recommendations'] })
     },
   })
   const wornMutation = useMutation({
-    mutationFn: (recommendationId: string) => markOutfitWorn(recommendationId),
+    mutationFn: (recommendationId: string) =>
+      markOutfitWorn(recommendationId, {
+        wornAt: new Date(`${wearDate}T12:00:00`).toISOString(),
+        occasion: wearOccasion,
+      }),
     onSuccess: ({ id, wornAt }) => {
       setGeneratedRecommendations(
         (current) =>
@@ -107,9 +124,40 @@ export function OutfitsPage() {
             : current,
       )
       setWornError(null)
+      void queryClient.invalidateQueries({ queryKey: ['analytics-dashboard'] })
     },
     onError: (error) => {
       setWornError(getApiErrorMessage(error, 'Unable to update wear history.'))
+    },
+  })
+  const favoriteMutation = useMutation({
+    mutationFn: ({ id, favorite }: { id: string; favorite: boolean }) =>
+      setRecommendationFavorite(id, favorite),
+    onSuccess: ({ id, isFavorite }) => {
+      setGeneratedRecommendations(
+        (current) =>
+          current?.map((recommendation) =>
+            recommendation.id === id ? { ...recommendation, isFavorite } : recommendation,
+          ) ?? null,
+      )
+      queryClient.setQueryData<OutfitRecommendationsResult>(
+        ['outfit-recommendations'],
+        (current) =>
+          current
+            ? {
+                recommendations: current.recommendations.map((recommendation) =>
+                  recommendation.id === id
+                    ? { ...recommendation, isFavorite }
+                    : recommendation,
+                ),
+              }
+            : current,
+      )
+      setFavoriteError(null)
+      void queryClient.invalidateQueries({ queryKey: ['analytics-dashboard'] })
+    },
+    onError: (error) => {
+      setFavoriteError(getApiErrorMessage(error, 'Unable to update this favorite.'))
     },
   })
 
@@ -404,6 +452,40 @@ export function OutfitsPage() {
             </span>
           )}
         </div>
+        {recommendations.length > 0 && (
+          <div className="outfit-history-controls">
+            <label>
+              Wear date
+              <input
+                max={localDateInputValue()}
+                onChange={(event) => setWearDate(event.target.value)}
+                type="date"
+                value={wearDate}
+              />
+            </label>
+            <label>
+              Wear occasion
+              <select
+                onChange={(event) => {
+                  if (isOutfitOccasion(event.currentTarget.value)) {
+                    setWearOccasion(event.currentTarget.value)
+                  }
+                }}
+                value={wearOccasion}
+              >
+                {outfitOccasions.map((value) => (
+                  <option key={value}>{value}</option>
+                ))}
+              </select>
+            </label>
+            <span>Use these details when recording any look below.</span>
+          </div>
+        )}
+        {favoriteError && (
+          <p className="outfit-error" role="alert">
+            {favoriteError}
+          </p>
+        )}
 
         {historyQuery.isLoading && !generatedRecommendations ? (
           <div className="outfit-loading" role="status">
@@ -436,6 +518,21 @@ export function OutfitsPage() {
                     {recommendation.score}
                     <small>/100</small>
                   </span>
+                  <button
+                    aria-label={`${recommendation.isFavorite ? 'Remove' : 'Add'} ${recommendation.occasion} outfit ${recommendation.isFavorite ? 'from' : 'to'} favorites`}
+                    aria-pressed={recommendation.isFavorite}
+                    className={`outfit-favorite-button${recommendation.isFavorite ? ' is-favorite' : ''}`}
+                    disabled={favoriteMutation.isPending}
+                    onClick={() =>
+                      favoriteMutation.mutate({
+                        id: recommendation.id,
+                        favorite: !recommendation.isFavorite,
+                      })
+                    }
+                    type="button"
+                  >
+                    <Heart aria-hidden="true" size={16} />
+                  </button>
                 </div>
                 <div className="outfit-item-images">
                   {recommendation.items.map((item) => (
@@ -493,7 +590,7 @@ export function OutfitsPage() {
                   )}
                   <button
                     className={`outfit-worn-button${recommendation.wornAt ? ' is-worn' : ''}`}
-                    disabled={wornMutation.isPending || Boolean(recommendation.wornAt)}
+                    disabled={wornMutation.isPending || !wearDate}
                     onClick={() => {
                       setWornError(null)
                       wornMutation.mutate(recommendation.id)
@@ -502,11 +599,16 @@ export function OutfitsPage() {
                   >
                     <Check aria-hidden="true" size={14} />
                     {recommendation.wornAt
-                      ? 'Worn'
+                      ? 'Record another wear'
                       : wornMutation.isPending
                         ? 'Saving…'
                         : 'Mark as worn'}
                   </button>
+                  {recommendation.wornAt && (
+                    <small className="outfit-last-worn">
+                      Last recorded {new Date(recommendation.wornAt).toLocaleDateString()}
+                    </small>
+                  )}
                 </div>
               </article>
             ))}

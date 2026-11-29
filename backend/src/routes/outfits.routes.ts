@@ -5,12 +5,15 @@ import {
   deleteCustomOutfit,
   getCustomOutfit,
   listCustomOutfits,
+  recordCustomOutfitWorn,
+  setCustomOutfitFavorite,
   updateCustomOutfit,
 } from '../controllers/customOutfits.controller.js'
 import {
   generateOutfits,
   getOutfitRecommendations,
   markOutfitWorn,
+  setOutfitRecommendationFavorite,
 } from '../controllers/outfits.controller.js'
 import { authenticate } from '../middleware/authenticate.js'
 
@@ -29,8 +32,11 @@ outfitsRouter.post(
 )
 outfitsRouter.get('/recommendations', getOutfitRecommendations)
 outfitsRouter.post('/recommendations/:id/worn', markOutfitWorn)
+outfitsRouter.patch('/recommendations/:id/favorite', setOutfitRecommendationFavorite)
 outfitsRouter.get('/', listCustomOutfits)
 outfitsRouter.post('/', createCustomOutfit)
+outfitsRouter.post('/:id/worn', recordCustomOutfitWorn)
+outfitsRouter.patch('/:id/favorite', setCustomOutfitFavorite)
 outfitsRouter.get('/:id', getCustomOutfit)
 outfitsRouter.put('/:id', updateCustomOutfit)
 outfitsRouter.delete('/:id', deleteCustomOutfit)

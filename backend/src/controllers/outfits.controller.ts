@@ -1,6 +1,7 @@
 import mongoose from 'mongoose'
 import type { RequestHandler } from 'express'
 import { ClothingItem } from '../models/ClothingItem.js'
+import { OutfitWearEvent } from '../models/OutfitWearEvent.js'
 import {
   OutfitRecommendation,
   type OutfitRecommendationDocument,
@@ -10,10 +11,15 @@ import {
   generateOutfitRecommendations,
   type RecommendationGarment,
 } from '../services/outfitRecommendations.js'
+import { getItemUsageCounts } from '../services/analytics.js'
 import { generateOutfitStyling } from '../services/outfitStyling.js'
 import { AppError } from '../utils/AppError.js'
 import { sendSuccess } from '../utils/apiResponse.js'
 import { validateBody } from '../utils/validateBody.js'
+import {
+  favoriteOutfitBodySchema,
+  recommendationWearBodySchema,
+} from '../validators/analytics.validators.js'
 import {
   markOutfitWornParamsSchema,
   outfitGenerationSchema,
@@ -48,6 +54,7 @@ function toPublicRecommendation(recommendation: OutfitRecommendationDocument) {
     weatherSuitability: recommendation.weatherSuitability,
     stylingTips: recommendation.stylingTips,
     stylingTipsSource: recommendation.stylingTipsSource,
+    isFavorite: recommendation.isFavorite,
     wornAt: recommendation.wornAt?.toISOString() ?? null,
     createdAt: recommendation.createdAt.toISOString(),
   }
@@ -68,26 +75,7 @@ export const generateOutfits: RequestHandler = async (req, res) => {
   }
 
   const [wearHistory, recentRecommendations] = await Promise.all([
-    OutfitRecommendation.aggregate<{
-      _id: mongoose.Types.ObjectId
-      count: number
-      lastWornAt: Date
-    }>([
-      {
-        $match: {
-          userId: new mongoose.Types.ObjectId(userId),
-          wornAt: { $ne: null },
-        },
-      },
-      { $unwind: '$items' },
-      {
-        $group: {
-          _id: '$items.itemId',
-          count: { $sum: 1 },
-          lastWornAt: { $max: '$wornAt' },
-        },
-      },
-    ]),
+    getItemUsageCounts(userId),
     OutfitRecommendation.find({ userId })
       .sort({ createdAt: -1 })
       .limit(30)
@@ -95,8 +83,8 @@ export const generateOutfits: RequestHandler = async (req, res) => {
   ])
   const wearStats = new Map(
     wearHistory.map((entry) => [
-      entry._id.toString(),
-      { count: entry.count, lastWornAt: entry.lastWornAt },
+      entry.itemId,
+      { count: entry.wearCount, lastWornAt: entry.lastWornAt },
     ]),
   )
   const garments: RecommendationGarment[] = wardrobe.map((item) => ({
@@ -187,6 +175,7 @@ export const getOutfitRecommendations: RequestHandler = async (req, res) => {
 
 export const markOutfitWorn: RequestHandler = async (req, res) => {
   const { id } = validateBody(markOutfitWornParamsSchema, req.params)
+  const input = validateBody(recommendationWearBodySchema, req.body ?? {})
   const recommendation = await OutfitRecommendation.findOne({
     _id: id,
     userId: requireUserId(req),
@@ -195,12 +184,38 @@ export const markOutfitWorn: RequestHandler = async (req, res) => {
     throw new AppError(404, 'Outfit recommendation was not found.')
   }
 
-  if (!recommendation.wornAt) {
-    recommendation.wornAt = new Date()
-    await recommendation.save()
-  }
+  const wornAt = input.wornAt ? new Date(input.wornAt) : new Date()
+  const occasion = input.occasion ?? recommendation.occasion
+  const event = await OutfitWearEvent.create({
+    userId: recommendation.userId,
+    outfitType: 'recommendation',
+    outfitId: recommendation._id,
+    outfitName: `${occasion} outfit`,
+    itemIds: recommendation.items.map((item) => item.itemId),
+    occasion,
+    wornAt,
+  })
+  recommendation.wornAt = wornAt
+  await recommendation.save()
   return sendSuccess(res, {
     id: recommendation.id,
-    wornAt: recommendation.wornAt.toISOString(),
+    wornAt: wornAt.toISOString(),
+    occasion,
+    eventId: event.id,
+  })
+}
+
+export const setOutfitRecommendationFavorite: RequestHandler = async (req, res) => {
+  const { id } = validateBody(markOutfitWornParamsSchema, req.params)
+  const { favorite } = validateBody(favoriteOutfitBodySchema, req.body)
+  const recommendation = await OutfitRecommendation.findOneAndUpdate(
+    { _id: id, userId: requireUserId(req) },
+    { $set: { isFavorite: favorite } },
+    { new: true, runValidators: true },
+  )
+  if (!recommendation) throw new AppError(404, 'Outfit recommendation was not found.')
+  return sendSuccess(res, {
+    id: recommendation.id,
+    isFavorite: recommendation.isFavorite,
   })
 }
