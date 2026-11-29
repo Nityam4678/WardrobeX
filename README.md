@@ -64,6 +64,44 @@ Generated recommendations and saved custom outfits can be favorited. Both workfl
 
 `GET /api/analytics/overview`, `GET /api/analytics/wardrobe`, and `GET /api/analytics/usage` provide dashboard metrics, breakdowns, and wear history. `POST /api/outfits/recommendations/:id/worn` records a generated outfit wear; `POST /api/outfits/:id/worn` records a saved custom outfit wear and requires an occasion. Both accept an optional ISO-8601 past `wornAt`. `PATCH /api/outfits/recommendations/:id/favorite` and `PATCH /api/outfits/:id/favorite` accept `{ "favorite": true }` or `{ "favorite": false }`.
 
+## Phase 10: Testing, optimization, and production deployment
+
+The project uses Vitest for frontend and backend unit/integration tests and Supertest for Express HTTP coverage. The production journey test registers and logs in an account, uploads a multipart clothing image through mocked recognition services, saves wardrobe pieces, checks pagination, generates and saves an outfit, records repeat wear analytics, and obtains catalog-backed shopping recommendations with the external catalog mocked. Provider-specific tests mock Cloudinary, background removal, Gemini, OpenWeatherMap, and Amazon so CI does not require credentials or make paid calls. Authentication, user isolation, upload validation, responsive component states, recommendation scoring, API headers, CSRF origin checks, and error responses are also covered.
+
+Run all checks locally with `npm ci`, `npm run lint`, `npm test`, `npm run build`, `npm run format:check`, and `npm audit --omit=dev`. A GitHub Actions workflow runs lint, tests, build, and the production dependency audit on pushes to `main` and pull requests. The current API test suite requires a reachable MongoDB instance (`MONGODB_URI`); AI/image/catalog providers are mocked in tests.
+
+#### Phase 10 validation results
+
+| Validation                  | Result                                                                                                                     |
+| --------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| Vitest suite                | 26 test files passed; 64 tests passed                                                                                      |
+| Backend and frontend build  | Passed                                                                                                                     |
+| Backend and frontend ESLint | Passed                                                                                                                     |
+| Standalone runtime plan     | 5 of 5 assertions passed, including frontend HTTP 200 and MongoDB-backed API health                                        |
+| Production dependency audit | 0 vulnerabilities                                                                                                          |
+| Responsive browser check    | Mobile navigation opens and closes; no horizontal overflow at 320, 375, 768, or 1280 CSS pixels                            |
+| API user journey            | Registration through shopping recommendations passed with AI, image storage, styling, and product catalog providers mocked |
+
+Real provider credentials and production hosting were not available during local validation, so live Cloudinary/remove.bg/Gemini/OpenWeatherMap/Amazon calls and deployed Vercel/Render behavior still require verification after deployment.
+
+The frontend uses route-level lazy loading for analytics, a 30-second TanStack Query stale window, and immutable caching for built Vercel assets. Cloudinary delivery URLs request automatic format/quality with a 1600-pixel maximum dimension. Private API responses use `Cache-Control: private, no-store`; this prevents shared caches from exposing account data. MongoDB indexes support owner-scoped collection, category, season, occasion, outfit, and wear-history lookups. Express adds Helmet security headers, gzip/Brotli response compression, bounded JSON/multipart payloads, per-feature rate limits, trusted-origin checks for cookie-backed session changes, request IDs, structured error/slow-request logs, and a database-aware readiness endpoint.
+
+### API reference and architecture
+
+- The complete machine-readable REST contract is [docs/openapi.yaml](./docs/openapi.yaml).
+- The two-layer architecture and component relationship diagrams are in [architecture-diagram.md](./.github/modernize/assessment/engines/facts/architecture-diagram.md).
+- The API readiness endpoint returns `200` only when MongoDB is connected; Render uses it as the deployment health check. Every response includes an `X-Request-ID` for log correlation.
+
+### Production deployment
+
+1. **MongoDB Atlas:** create a production cluster and a least-privilege database user. Configure its network access for the API host's outbound IPs where stable, or the narrowest available egress range; do not use a public `0.0.0.0/0` rule as a permanent setup. Copy the TLS-enabled Atlas connection string into Render as `MONGODB_URI`.
+2. **Render API:** connect the repository and use the root [render.yaml](./render.yaml) Blueprint. Set `CLIENT_ORIGIN` to the exact Vercel frontend origin, and configure Cloudinary, remove.bg, and Gemini credentials for image recognition. Configure SMTP to enable password reset. OpenWeatherMap and Amazon Creators credentials are optional. Render generates independent JWT secrets. The service listens on Render's injected `PORT`; its `/api/health` check fails when Atlas is unavailable.
+3. **Vercel frontend:** create a project from this repository with `frontend` as the Root Directory. The frontend [vercel.json](./frontend/vercel.json) installs from the monorepo lockfile, builds the frontend workspace, applies SPA routing, and adds static security/cache headers. Set `VITE_API_BASE_URL` to the HTTPS API URL ending in `/api` (for example `https://api.wardrobex.example/api`).
+4. **Use same-site custom domains for authentication cookies.** Assign the frontend and API hostnames under the same registrable domain (for example `app.wardrobex.example` and `api.wardrobex.example`). Keep `REFRESH_COOKIE_SAME_SITE=strict`, `NODE_ENV=production`, and `TRUST_PROXY_HOPS=1`. This avoids third-party-cookie blocking while retaining secure cross-origin requests. Set `CLIENT_ORIGIN` to the exact HTTPS frontend origin; the API CORS policy and cookie origin guard both rely on it.
+5. **Verify release:** check `GET https://api.wardrobex.example/api/health`, confirm the response reports `"database":"connected"`, load the Vercel frontend, and complete registration, login/refresh, image recognition, wardrobe save, outfit generation/build, wear history, and shopping flows. Configure each vendor key in the deployment platform's secret store, never in the frontend or source control.
+
+Render logs contain structured request IDs, response status/latency for errors and slow requests, and sanitized internal-error names. Use those logs with the platform's alerting/retention integrations; API error responses intentionally omit stack traces and provider details. Do not log access tokens, refresh cookies, request bodies, uploaded image data, or provider credentials.
+
 ### Authentication endpoints
 
 | Method   | Path                                        | Purpose                                                                                                         |
@@ -137,33 +175,34 @@ npm run format:check
 
 ## Environment variables
 
-| Variable                        | Application | Purpose                                                                           |
-| ------------------------------- | ----------- | --------------------------------------------------------------------------------- |
-| `VITE_API_BASE_URL`             | Frontend    | API base URL exposed to the browser.                                              |
-| `NODE_ENV`                      | Backend     | Runtime mode.                                                                     |
-| `PORT`                          | Backend     | API listening port.                                                               |
-| `CLIENT_ORIGIN`                 | Backend     | Allowed frontend origin for CORS.                                                 |
-| `MONGODB_URI`                   | Backend     | Mongoose connection string; defaults to `mongodb://127.0.0.1:27017/wardrobex`.    |
-| `JWT_ACCESS_SECRET`             | Backend     | Secret for signing short-lived access tokens (at least 32 characters).            |
-| `JWT_REFRESH_SECRET`            | Backend     | Different secret for refresh tokens (at least 32 characters).                     |
-| `ACCESS_TOKEN_TTL_SECONDS`      | Backend     | Access-token lifetime; defaults to 600 seconds.                                   |
-| `REFRESH_TOKEN_TTL_DAYS`        | Backend     | Refresh-token lifetime; defaults to 7 days.                                       |
-| `REFRESH_COOKIE_SAME_SITE`      | Backend     | `strict`, `lax`, or `none`; `none` is allowed only in production HTTPS.           |
-| `SMTP_HOST`                     | Backend     | SMTP host; configure to enable password reset email.                              |
-| `SMTP_PORT`                     | Backend     | SMTP port; defaults to 587.                                                       |
-| `SMTP_SECURE`                   | Backend     | Whether SMTP uses TLS immediately.                                                |
-| `SMTP_USER` / `SMTP_PASSWORD`   | Backend     | Optional SMTP credentials, configured together.                                   |
-| `SMTP_FROM`                     | Backend     | Sender address for reset emails.                                                  |
-| `CLOUDINARY_CLOUD_NAME`         | Backend     | Cloudinary cloud name for clothing image storage.                                 |
-| `CLOUDINARY_API_KEY`            | Backend     | Cloudinary API key.                                                               |
-| `CLOUDINARY_API_SECRET`         | Backend     | Cloudinary API secret; keep private and never expose to the frontend.             |
-| `REMOVEBG_API_KEY`              | Backend     | API key for transparent-background processing.                                    |
-| `GEMINI_API_KEY`                | Backend     | Gemini API key for clothing attribute recognition.                                |
-| `GEMINI_MODEL`                  | Backend     | Gemini vision model; defaults to `gemini-2.5-flash`.                              |
-| `OPENWEATHERMAP_API_KEY`        | Backend     | Optional OpenWeatherMap key for live current conditions and forecasts.            |
-| `AMAZON_CREATORS_CLIENT_ID`     | Backend     | Optional Amazon Creators API client ID for live Amazon India catalog search.      |
-| `AMAZON_CREATORS_CLIENT_SECRET` | Backend     | Optional server-only Amazon Creators API secret; never expose it to the frontend. |
-| `AMAZON_CREATORS_PARTNER_TAG`   | Backend     | Amazon Associates partner tag used for India marketplace links.                   |
-| `AMAZON_CREATORS_TOKEN_REGION`  | Backend     | Credential token region (`EU`, `NA`, or `FE`); defaults to `EU` for India.        |
+| Variable                        | Application | Purpose                                                                              |
+| ------------------------------- | ----------- | ------------------------------------------------------------------------------------ |
+| `VITE_API_BASE_URL`             | Frontend    | API base URL exposed to the browser.                                                 |
+| `NODE_ENV`                      | Backend     | Runtime mode.                                                                        |
+| `PORT`                          | Backend     | API listening port.                                                                  |
+| `CLIENT_ORIGIN`                 | Backend     | Allowed frontend origin for CORS.                                                    |
+| `MONGODB_URI`                   | Backend     | Mongoose connection string; defaults to `mongodb://127.0.0.1:27017/wardrobex`.       |
+| `TRUST_PROXY_HOPS`              | Backend     | Trusted reverse-proxy count; use `1` on Render and `0` for direct local development. |
+| `JWT_ACCESS_SECRET`             | Backend     | Secret for signing short-lived access tokens (at least 32 characters).               |
+| `JWT_REFRESH_SECRET`            | Backend     | Different secret for refresh tokens (at least 32 characters).                        |
+| `ACCESS_TOKEN_TTL_SECONDS`      | Backend     | Access-token lifetime; defaults to 600 seconds.                                      |
+| `REFRESH_TOKEN_TTL_DAYS`        | Backend     | Refresh-token lifetime; defaults to 7 days.                                          |
+| `REFRESH_COOKIE_SAME_SITE`      | Backend     | `strict`, `lax`, or `none`; `none` is allowed only in production HTTPS.              |
+| `SMTP_HOST`                     | Backend     | SMTP host; configure to enable password reset email.                                 |
+| `SMTP_PORT`                     | Backend     | SMTP port; defaults to 587.                                                          |
+| `SMTP_SECURE`                   | Backend     | Whether SMTP uses TLS immediately.                                                   |
+| `SMTP_USER` / `SMTP_PASSWORD`   | Backend     | Optional SMTP credentials, configured together.                                      |
+| `SMTP_FROM`                     | Backend     | Sender address for reset emails.                                                     |
+| `CLOUDINARY_CLOUD_NAME`         | Backend     | Cloudinary cloud name for clothing image storage.                                    |
+| `CLOUDINARY_API_KEY`            | Backend     | Cloudinary API key.                                                                  |
+| `CLOUDINARY_API_SECRET`         | Backend     | Cloudinary API secret; keep private and never expose to the frontend.                |
+| `REMOVEBG_API_KEY`              | Backend     | API key for transparent-background processing.                                       |
+| `GEMINI_API_KEY`                | Backend     | Gemini API key for clothing attribute recognition.                                   |
+| `GEMINI_MODEL`                  | Backend     | Gemini vision model; defaults to `gemini-2.5-flash`.                                 |
+| `OPENWEATHERMAP_API_KEY`        | Backend     | Optional OpenWeatherMap key for live current conditions and forecasts.               |
+| `AMAZON_CREATORS_CLIENT_ID`     | Backend     | Optional Amazon Creators API client ID for live Amazon India catalog search.         |
+| `AMAZON_CREATORS_CLIENT_SECRET` | Backend     | Optional server-only Amazon Creators API secret; never expose it to the frontend.    |
+| `AMAZON_CREATORS_PARTNER_TAG`   | Backend     | Amazon Associates partner tag used for India marketplace links.                      |
+| `AMAZON_CREATORS_TOKEN_REGION`  | Backend     | Credential token region (`EU`, `NA`, or `FE`); defaults to `EU` for India.           |
 
 The API waits for MongoDB before listening and exits with an explicit error if it cannot connect. Production requires non-development JWT secrets. Never commit real secrets; local `.env` files are ignored by Git.

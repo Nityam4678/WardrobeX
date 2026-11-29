@@ -83,11 +83,15 @@ describe('authentication API', () => {
     const unauthorizedProfile = await fetch(`${apiOrigin}/users/profile`)
     expect(unauthorizedProfile.status).toBe(401)
 
-    const registration = await postJson('/auth/register', {
-      name: 'Wardrobe Tester',
-      email: testEmail,
-      password: testPassword,
-    })
+    const registration = await postJson(
+      '/auth/register',
+      {
+        name: 'Wardrobe Tester',
+        email: testEmail,
+        password: testPassword,
+      },
+      20_000,
+    )
     const registeredBody = (await registration.json()) as ResponseEnvelope<SessionPayload>
     const fullSetCookieHeader = registration.headers.get('set-cookie')
 

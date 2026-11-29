@@ -14,6 +14,7 @@ import {
   X,
 } from 'lucide-react'
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { useQueryClient } from '@tanstack/react-query'
 import { logout } from '../services/auth'
 import { useAuthStore } from '../store/authStore'
 import { getApiErrorMessage } from '../utils/apiError'
@@ -30,6 +31,7 @@ export function AppLayout() {
   const user = useAuthStore((state) => state.user)
   const clearSession = useAuthStore((state) => state.clearSession)
   const navigate = useNavigate()
+  const queryClient = useQueryClient()
   const location = useLocation()
 
   function closeNavigation() {
@@ -40,6 +42,7 @@ export function AppLayout() {
     setLogoutError(null)
     try {
       await logout()
+      queryClient.clear()
       clearSession()
       navigate('/login', { replace: true })
     } catch (error) {

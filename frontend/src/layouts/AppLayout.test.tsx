@@ -1,5 +1,6 @@
 // Runtime validation coverage for: responsive workspace navigation
 // @vitest-environment jsdom
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen } from '@testing-library/react'
 import { createMemoryRouter, RouterProvider } from 'react-router-dom'
 import { describe, expect, it } from 'vitest'
@@ -17,8 +18,13 @@ describe('AppLayout navigation', () => {
       ],
       { initialEntries: ['/'] },
     )
+    const queryClient = new QueryClient()
 
-    render(<RouterProvider router={router} />)
+    render(
+      <QueryClientProvider client={queryClient}>
+        <RouterProvider router={router} />
+      </QueryClientProvider>,
+    )
 
     const sidebar = screen.getByLabelText('Sidebar')
     const openButton = screen.getByRole('button', { name: 'Open menu' })
@@ -34,5 +40,6 @@ describe('AppLayout navigation', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Close navigation' }))
     expect(sidebar.classList.contains('is-open')).toBe(false)
+    queryClient.clear()
   })
 })

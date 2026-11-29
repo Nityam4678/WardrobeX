@@ -1,6 +1,7 @@
 // Runtime validation coverage for: API health endpoint
 import { once } from 'node:events'
 import type { Server } from 'node:http'
+import mongoose from 'mongoose'
 import { afterEach, expect, it } from 'vitest'
 import { app } from '../app.js'
 
@@ -28,15 +29,21 @@ it('returns API status and MongoDB connection state', async () => {
   const body: {
     success: boolean
     data: { status: string; service: string; database: string }
+    error?: { message: string }
   } = await response.json()
 
-  expect(response.status).toBe(200)
-  expect(body).toEqual({
-    success: true,
-    data: {
-      status: 'ok',
-      service: 'wardrobex-api',
-      database: expect.stringMatching(/^(connected|disconnected)$/),
-    },
-  })
+  const databaseConnected = mongoose.connection.readyState === 1
+  const expectedStatus = databaseConnected ? 200 : 503
+  expect(response.status).toBe(expectedStatus)
+  if (databaseConnected) {
+    expect(body).toEqual({
+      success: true,
+      data: { status: 'ok', service: 'wardrobex-api', database: 'connected' },
+    })
+  } else {
+    expect(body).toMatchObject({
+      success: false,
+      error: { message: 'Database is unavailable.' },
+    })
+  }
 })

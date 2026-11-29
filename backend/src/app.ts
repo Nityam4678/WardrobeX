@@ -2,8 +2,11 @@ import cors from 'cors'
 import cookieParser from 'cookie-parser'
 import rateLimit from 'express-rate-limit'
 import express from 'express'
+import helmet from 'helmet'
+import compression from 'compression'
 import { env } from './config/env.js'
 import { errorHandler } from './middleware/errorHandler.js'
+import { requestObservability } from './middleware/requestObservability.js'
 import { authRouter } from './routes/auth.routes.js'
 import { analyticsRouter } from './routes/analytics.routes.js'
 import { aiRouter } from './routes/ai.routes.js'
@@ -16,7 +19,15 @@ import { weatherRouter } from './routes/weather.routes.js'
 
 export const app = express()
 
+app.set('trust proxy', env.TRUST_PROXY_HOPS)
+app.use(helmet())
+app.use(compression())
 app.use(cors({ origin: env.CLIENT_ORIGIN, credentials: true }))
+app.use(requestObservability)
+app.use((_req, res, next) => {
+  res.setHeader('Cache-Control', 'private, no-store')
+  next()
+})
 app.use(express.json({ limit: '1mb' }))
 app.use(cookieParser())
 app.use(

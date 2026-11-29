@@ -1,0 +1,59 @@
+services:
+  - type: web
+    name: wardrobex-api
+    runtime: node
+    plan: starter
+    region: oregon
+    buildCommand: npm ci --include=dev && npm run build --workspace backend
+    startCommand: npm run start --workspace backend
+    healthCheckPath: /api/health
+    autoDeployTrigger: commit
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: CLIENT_ORIGIN
+        sync: false
+      - key: TRUST_PROXY_HOPS
+        value: '1'
+      - key: REFRESH_COOKIE_SAME_SITE
+        value: strict
+      - key: SMTP_HOST
+        sync: false
+      - key: SMTP_PORT
+        value: '587'
+      - key: SMTP_SECURE
+        value: 'false'
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASSWORD
+        sync: false
+      - key: SMTP_FROM
+        sync: false
+      - key: JWT_ACCESS_SECRET
+        generateValue: true
+      - key: JWT_REFRESH_SECRET
+        generateValue: true
+      - key: MONGODB_URI
+        sync: false
+      - key: CLOUDINARY_CLOUD_NAME
+        sync: false
+      - key: CLOUDINARY_API_KEY
+        sync: false
+      - key: CLOUDINARY_API_SECRET
+        sync: false
+      - key: REMOVEBG_API_KEY
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GEMINI_MODEL
+        value: gemini-2.5-flash
+      - key: OPENWEATHERMAP_API_KEY
+        sync: false
+      - key: AMAZON_CREATORS_CLIENT_ID
+        sync: false
+      - key: AMAZON_CREATORS_CLIENT_SECRET
+        sync: false
+      - key: AMAZON_CREATORS_PARTNER_TAG
+        sync: false
+      - key: AMAZON_CREATORS_TOKEN_REGION
+        value: EU

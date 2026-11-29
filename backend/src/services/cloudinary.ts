@@ -54,7 +54,15 @@ async function uploadImageBuffer(
   return {
     imageUrl: cloudinary.url(uploaded.public_id, {
       secure: true,
-      transformation: [{ quality: 'auto', fetch_format: 'auto' }],
+      transformation: [
+        {
+          quality: 'auto',
+          fetch_format: 'auto',
+          width: 1600,
+          height: 1600,
+          crop: 'limit',
+        },
+      ],
     }),
     originalImageUrl: uploaded.secure_url,
     publicId: uploaded.public_id,

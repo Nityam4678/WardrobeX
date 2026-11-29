@@ -277,6 +277,13 @@
     margin-right: 8px;
   }
 
+  .workspace-sidebar.is-open ~ .workspace-main .mobile-menu-button {
+    left: min(230px, calc(84vw - 42px));
+    position: fixed;
+    top: 15px;
+    z-index: 21;
+  }
+
   .navbar-context {
     font-size: 9px;
   }

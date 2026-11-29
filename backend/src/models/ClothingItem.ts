@@ -90,6 +90,8 @@ const clothingItemSchema = new Schema<ClothingItemRecord>(
 
 clothingItemSchema.index({ userId: 1, createdAt: -1 })
 clothingItemSchema.index({ userId: 1, category: 1 })
+clothingItemSchema.index({ userId: 1, season: 1, createdAt: -1 })
+clothingItemSchema.index({ userId: 1, suitableOccasions: 1 })
 clothingItemSchema.index({ sourceAnalysisId: 1 }, { unique: true, sparse: true })
 
 export const ClothingItem = model<ClothingItemRecord>('ClothingItem', clothingItemSchema)

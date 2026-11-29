@@ -1,0 +1,829 @@
+openapi: 3.1.0
+info:
+  title: WardrobeX API
+  version: 1.0.0
+  description: |
+    REST API for WardrobeX. Successful responses use `{ success: true, data }`;
+    errors use `{ success: false, error: { message, details? } }`.
+    User-owned endpoints require a short-lived access JWT in the Authorization
+    header. The refresh token is an HTTP-only cookie restricted to `/api/auth`.
+servers:
+  - url: https://wardrobex-api.onrender.com
+    description: Production Render service
+  - url: http://localhost:4000
+    description: Local development
+tags:
+  - name: Health
+  - name: Authentication
+  - name: Profile
+  - name: Wardrobe
+  - name: Clothing recognition
+  - name: Outfits
+  - name: Weather
+  - name: Shopping
+  - name: Analytics
+paths:
+  /api/health:
+    get:
+      tags: [Health]
+      summary: Read database readiness
+      description: Returns 200 only while MongoDB is connected; otherwise returns 503.
+      responses:
+        '200':
+          description: API and database are ready
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/auth/register:
+    post:
+      tags: [Authentication]
+      summary: Register an account
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+      responses:
+        '201':
+          description: Account created; sets an HTTP-only refresh cookie
+          headers:
+            Set-Cookie:
+              schema: { type: string }
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /api/auth/login:
+    post:
+      tags: [Authentication]
+      summary: Sign in
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: Signed in; rotates the HTTP-only refresh cookie
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /api/auth/refresh:
+    post:
+      tags: [Authentication]
+      summary: Rotate the refresh cookie
+      description: Requires the refresh cookie and an allowed browser Origin, when supplied.
+      security:
+        - refreshCookie: []
+      responses:
+        '200':
+          description: New access token and rotated refresh cookie
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionResponse'
+        '204':
+          description: No refresh cookie was present
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /api/auth/logout:
+    post:
+      tags: [Authentication]
+      summary: Revoke the current refresh session
+      security:
+        - refreshCookie: []
+      responses:
+        '204':
+          description: Session revoked and cookie cleared
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /api/auth/me:
+    get:
+      tags: [Authentication]
+      summary: Read the current user
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Current user's public profile
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /api/auth/forgot-password:
+    post:
+      tags: [Authentication]
+      summary: Request a password reset email
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email]
+              properties:
+                email: { type: string, format: email }
+      responses:
+        '200':
+          description: Generic reset request result
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/auth/reset-password:
+    post:
+      tags: [Authentication]
+      summary: Reset a password using a one-time email token
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token, password]
+              properties:
+                token: { type: string }
+                password: { type: string, minLength: 12, maxLength: 72 }
+      responses:
+        '200':
+          description: Password changed and sessions revoked
+        '400':
+          $ref: '#/components/responses/BadRequest'
+  /api/users/profile:
+    get:
+      tags: [Profile]
+      summary: Read profile
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    put:
+      tags: [Profile]
+      summary: Update profile
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: { type: string, minLength: 1, maxLength: 80 }
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+  /api/ai/analyze-clothing:
+    post:
+      tags: [Clothing recognition]
+      summary: Remove image background and analyze clothing
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [image]
+              properties:
+                image:
+                  type: string
+                  format: binary
+                  description: JPEG, PNG, WebP, or AVIF, up to 8 MB.
+      responses:
+        '200':
+          $ref: '#/components/responses/DataResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '413':
+          description: Image exceeds 8 MB
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/wardrobe/upload:
+    post:
+      tags: [Wardrobe]
+      summary: Save or update an analyzed clothing item
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SaveAnalyzedItemRequest'
+      responses:
+        '200':
+          $ref: '#/components/responses/DataResponse'
+        '201':
+          $ref: '#/components/responses/DataResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/wardrobe:
+    get:
+      tags: [Wardrobe]
+      summary: List wardrobe items with pagination and filters
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: page
+          schema: { type: integer, minimum: 1, default: 1 }
+        - in: query
+          name: limit
+          schema: { type: integer, minimum: 1, maximum: 48, default: 12 }
+        - in: query
+          name: search
+          schema: { type: string, maxLength: 100 }
+        - in: query
+          name: category
+          schema: { type: string }
+        - in: query
+          name: color
+          schema: { type: string, maxLength: 40 }
+        - in: query
+          name: season
+          schema: { type: string }
+        - in: query
+          name: occasion
+          schema: { type: string, maxLength: 40 }
+        - in: query
+          name: sort
+          schema: { type: string, enum: [recent, category], default: recent }
+      responses:
+        '200':
+          $ref: '#/components/responses/DataResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /api/wardrobe/{id}:
+    parameters:
+      - $ref: '#/components/parameters/ObjectId'
+    get:
+      tags: [Wardrobe]
+      summary: Read one wardrobe item
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          $ref: '#/components/responses/DataResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    put:
+      tags: [Wardrobe]
+      summary: Update a wardrobe item
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ClothingItem'
+      responses:
+        '200':
+          $ref: '#/components/responses/DataResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+    delete:
+      tags: [Wardrobe]
+      summary: Delete a wardrobe item and its stored image assets
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Deleted
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/outfits/generate:
+    post:
+      tags: [Outfits]
+      summary: Generate deterministic outfit recommendations
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GenerateOutfitsRequest'
+      responses:
+        '201':
+          $ref: '#/components/responses/DataResponse'
+        '422':
+          description: Wardrobe does not contain a suitable combination
+  /api/outfits/recommendations:
+    get:
+      tags: [Outfits]
+      summary: List generated recommendation history
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: limit
+          schema: { type: integer, minimum: 1, maximum: 30, default: 10 }
+      responses:
+        '200':
+          $ref: '#/components/responses/DataResponse'
+  /api/outfits/recommendations/{id}/worn:
+    parameters:
+      - $ref: '#/components/parameters/ObjectId'
+    post:
+      tags: [Outfits]
+      summary: Record a recommendation wear
+      security:
+        - bearerAuth: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WearRequest'
+      responses:
+        '200':
+          $ref: '#/components/responses/DataResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/outfits/recommendations/{id}/favorite:
+    parameters:
+      - $ref: '#/components/parameters/ObjectId'
+    patch:
+      tags: [Outfits]
+      summary: Set a recommendation favorite state
+      security:
+        - bearerAuth: []
+      requestBody:
+        $ref: '#/components/requestBodies/Favorite'
+      responses:
+        '200':
+          $ref: '#/components/responses/DataResponse'
+  /api/outfits:
+    get:
+      tags: [Outfits]
+      summary: List saved custom outfits
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          $ref: '#/components/responses/DataResponse'
+    post:
+      tags: [Outfits]
+      summary: Save a custom outfit
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CustomOutfitRequest'
+      responses:
+        '201':
+          $ref: '#/components/responses/DataResponse'
+        '422':
+          description: Outfit items must belong to this user and match their slots
+  /api/outfits/{id}:
+    parameters:
+      - $ref: '#/components/parameters/ObjectId'
+    get:
+      tags: [Outfits]
+      summary: Read a saved custom outfit
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          $ref: '#/components/responses/DataResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    put:
+      tags: [Outfits]
+      summary: Update a saved custom outfit
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CustomOutfitRequest'
+      responses:
+        '200':
+          $ref: '#/components/responses/DataResponse'
+    delete:
+      tags: [Outfits]
+      summary: Delete a saved custom outfit
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Deleted
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/outfits/{id}/worn:
+    parameters:
+      - $ref: '#/components/parameters/ObjectId'
+    post:
+      tags: [Outfits]
+      summary: Record a saved custom outfit wear
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CustomWearRequest'
+      responses:
+        '201':
+          $ref: '#/components/responses/DataResponse'
+  /api/outfits/{id}/favorite:
+    parameters:
+      - $ref: '#/components/parameters/ObjectId'
+    patch:
+      tags: [Outfits]
+      summary: Set a custom outfit favorite state
+      security:
+        - bearerAuth: []
+      requestBody:
+        $ref: '#/components/requestBodies/Favorite'
+      responses:
+        '200':
+          $ref: '#/components/responses/DataResponse'
+  /api/weather/current:
+    get:
+      tags: [Weather]
+      summary: Read current weather for a city or coordinates
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: city
+          schema: { type: string }
+        - in: query
+          name: lat
+          schema: { type: number, minimum: -90, maximum: 90 }
+        - in: query
+          name: lon
+          schema: { type: number, minimum: -180, maximum: 180 }
+      responses:
+        '200':
+          $ref: '#/components/responses/DataResponse'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/weather/forecast:
+    get:
+      tags: [Weather]
+      summary: Read a five-day daily forecast for a city or coordinates
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: city
+          schema: { type: string }
+        - in: query
+          name: lat
+          schema: { type: number, minimum: -90, maximum: 90 }
+        - in: query
+          name: lon
+          schema: { type: number, minimum: -180, maximum: 180 }
+      responses:
+        '200':
+          $ref: '#/components/responses/DataResponse'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/shopping/missing-items:
+    post:
+      tags: [Shopping]
+      summary: Match outfit gaps against closet pieces and authorized catalog listings
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [itemIds]
+              properties:
+                itemIds:
+                  type: array
+                  minItems: 1
+                  maxItems: 20
+                  items: { type: string, pattern: '^[a-fA-F0-9]{24}$' }
+                brand: { type: string, maxLength: 80 }
+                minPrice: { type: number, exclusiveMinimum: 0 }
+                maxPrice: { type: number, exclusiveMinimum: 0 }
+      responses:
+        '201':
+          $ref: '#/components/responses/DataResponse'
+        '422':
+          description: One or more items do not belong to this user
+  /api/shopping/recommendations:
+    get:
+      tags: [Shopping]
+      summary: List recent, unexpired shopping recommendations
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: limit
+          schema: { type: integer, minimum: 1, maximum: 20, default: 10 }
+      responses:
+        '200':
+          $ref: '#/components/responses/DataResponse'
+  /api/analytics/overview:
+    get:
+      tags: [Analytics]
+      summary: Read user-scoped wardrobe and usage metrics
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          $ref: '#/components/responses/DataResponse'
+  /api/analytics/wardrobe:
+    get:
+      tags: [Analytics]
+      summary: Read category, color, and utilization breakdowns
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          $ref: '#/components/responses/DataResponse'
+  /api/analytics/usage:
+    get:
+      tags: [Analytics]
+      summary: Read item wear rankings and recent outfit history
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          $ref: '#/components/responses/DataResponse'
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+    refreshCookie:
+      type: apiKey
+      in: cookie
+      name: wardrobex_refresh
+  parameters:
+    ObjectId:
+      in: path
+      name: id
+      required: true
+      schema: { type: string, pattern: '^[a-fA-F0-9]{24}$' }
+  requestBodies:
+    Favorite:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [favorite]
+            properties:
+              favorite: { type: boolean }
+  responses:
+    DataResponse:
+      description: Successful response
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [success, data]
+            properties:
+              success: { const: true }
+              data: { type: object, additionalProperties: true }
+    BadRequest:
+      description: Invalid request or validation failure
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    Unauthorized:
+      description: Authentication is required or the token is invalid
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    Forbidden:
+      description: Request origin is not allowed
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    NotFound:
+      description: Owned resource was not found
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    Conflict:
+      description: Resource conflicts with an existing record
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    ServiceUnavailable:
+      description: Database or optional external service is unavailable
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+  schemas:
+    ErrorResponse:
+      type: object
+      required: [success, error]
+      properties:
+        success: { const: false }
+        error:
+          type: object
+          required: [message]
+          properties:
+            message: { type: string }
+            details:
+              type: array
+              items:
+                type: object
+                properties:
+                  path: { type: string }
+                  message: { type: string }
+    HealthResponse:
+      type: object
+      required: [success, data]
+      properties:
+        success: { const: true }
+        data:
+          type: object
+          required: [status, service, database]
+          properties:
+            status: { const: ok }
+            service: { const: wardrobex-api }
+            database: { const: connected }
+    UserResponse:
+      type: object
+      required: [success, data]
+      properties:
+        success: { const: true }
+        data:
+          type: object
+          required: [id, name, email, createdAt]
+          properties:
+            id: { type: string }
+            name: { type: string }
+            email: { type: string, format: email }
+            createdAt: { type: string, format: date-time }
+    RegisterRequest:
+      type: object
+      required: [name, email, password]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 80 }
+        email: { type: string, format: email }
+        password: { type: string, minLength: 12, maxLength: 72 }
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email: { type: string, format: email }
+        password: { type: string, minLength: 12, maxLength: 72 }
+    SessionResponse:
+      type: object
+      required: [success, data]
+      properties:
+        success: { const: true }
+        data:
+          type: object
+          required: [accessToken, user]
+          properties:
+            accessToken: { type: string }
+            user:
+              type: object
+              required: [id, name, email, createdAt]
+              properties:
+                id: { type: string }
+                name: { type: string }
+                email: { type: string, format: email }
+                createdAt: { type: string, format: date-time }
+    ClothingItem:
+      type: object
+      required: [name, category, primaryColor]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 100 }
+        category:
+          type: string
+          enum:
+            [
+              Shirts,
+              T-shirts,
+              Trousers,
+              Jeans,
+              Jackets,
+              Hoodies,
+              Sweaters,
+              Shoes,
+              Sneakers,
+              Accessories,
+              Ethnic wear,
+              Dresses,
+              Others,
+            ]
+        subCategory: { type: string, maxLength: 60 }
+        primaryColor: { type: string, minLength: 1, maxLength: 40 }
+        secondaryColors: { type: array, items: { type: string, maxLength: 40 } }
+        fabric: { type: string, maxLength: 60 }
+        pattern: { type: string, maxLength: 60 }
+        season: { type: string, enum: [All season, Spring, Summer, Fall, Winter] }
+        suitableSeasons: { type: array, items: { type: string } }
+        formality: { type: string, maxLength: 40 }
+        formalityScore: { type: integer, minimum: 1, maximum: 5 }
+        style: { type: string, maxLength: 40 }
+        suitableOccasions: { type: array, items: { type: string, maxLength: 40 } }
+        description: { type: string, maxLength: 240 }
+        tags: { type: array, items: { type: string, maxLength: 40 } }
+    SaveAnalyzedItemRequest:
+      type: object
+      required: [analysisId, data]
+      properties:
+        analysisId: { type: string, pattern: '^[a-fA-F0-9]{24}$' }
+        itemId: { type: string, pattern: '^[a-fA-F0-9]{24}$' }
+        data:
+          allOf:
+            - $ref: '#/components/schemas/ClothingItem'
+    GenerateOutfitsRequest:
+      type: object
+      required: [occasion, weather]
+      properties:
+        occasion:
+          type: string
+          enum: [College, Office, Party, Date, Wedding, Casual outing, Travel, Gym]
+        weather:
+          type: object
+          required: [temperatureC, rainProbability, humidity, condition]
+          properties:
+            temperatureC: { type: number, minimum: -50, maximum: 60 }
+            rainProbability: { type: number, minimum: 0, maximum: 100 }
+            humidity: { type: number, minimum: 0, maximum: 100 }
+            condition: { type: string, maxLength: 40 }
+        preferences:
+          type: object
+          properties:
+            preferredColors: { type: array, maxItems: 8, items: { type: string } }
+            preferredStyle: { type: string, maxLength: 40 }
+            formality: { type: integer, minimum: 1, maximum: 5 }
+            favoriteItemIds: { type: array, maxItems: 30, items: { type: string } }
+    CustomOutfitRequest:
+      type: object
+      required: [name, slots]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 60 }
+        slots:
+          type: object
+          required: [top, bottom, outerwear, footwear, accessories]
+          properties:
+            top: { type: [string, 'null'] }
+            bottom: { type: [string, 'null'] }
+            outerwear: { type: [string, 'null'] }
+            footwear: { type: [string, 'null'] }
+            accessories: { type: [string, 'null'] }
+    WearRequest:
+      type: object
+      properties:
+        wornAt:
+          {
+            type: string,
+            format: date-time,
+            description: Past ISO-8601 datetime; defaults to now.,
+          }
+        occasion:
+          type: string
+          enum: [College, Office, Party, Date, Wedding, Casual outing, Travel, Gym]
+    CustomWearRequest:
+      allOf:
+        - $ref: '#/components/schemas/WearRequest'
+        - type: object
+          required: [occasion]

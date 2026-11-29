@@ -1,13 +1,13 @@
 {
   "planHash": "06e41631b0024758445c0eef9093546cd520b349ef5f87aab08aae526bafb037",
   "phase": "standalone",
-  "recordedAtUtc": "2026-11-29T16:25:42.0948905Z",
-  "retryCount": 2,
+  "recordedAtUtc": "2026-11-29T16:54:11.5332512Z",
+  "retryCount": 1,
   "resetBaseline": false,
   "complete": true,
   "result": {
     "setupSucceeded": true,
-    "setupDurationMs": 57288,
+    "setupDurationMs": 108454,
     "setupFailureOutput": null,
     "assertions": [
       {
@@ -19,8 +19,8 @@
         "skipped": false,
         "skippedReason": null,
         "exitCode": 0,
-        "outputSample": "\r\n\u003E wardrobex@0.1.0 build\r\n\u003E npm run build --workspace backend \u0026\u0026 npm run build --workspace frontend\r\n\r\n\r\n\u003E @wardrobex/backend@0.1.0 build\r\n\u003E tsc -p tsconfig.json\r\n\r\n\r\n\u003E frontend@0.0.0 build\r\n\u003E tsc -b \u0026\u0026 vite build\r\n\r\n\u001B[36mvite v8.4.0 \u001B[32mbuilding client environment for production...\u001B[36m\u001B[39m\r\ntransforming...\r\n\u2713 2414 modules transformed.\r\nrendering chunks...\r\ncomputing gzip size...\r\ndist/index.html                           0.62 kB \u2502 gzip:   0.37 kB\r\ndist/assets/AnalyticsPage-DC6qQbNE.css    5.00 kB \u2502 gzip:   1.40 kB\r\ndist/assets/index-C6mTOtjP.css           69.67 kB \u2502 gzip:  14.26 kB\r\ndist/assets/AnalyticsPage-BcTBWs6d.js   444.31 kB \u2502 gzip: 125.13 kB\r\ndist/assets/index-D7o2Vl3Q.js           495.14 kB \u2502 gzip: 153.39 kB\r\n\r\n\u001B[32m\u2713 built in 2.27s\u001B[39m\r\n",
-        "durationMs": 18374
+        "outputSample": "\r\n\u003E wardrobex@0.1.0 build\r\n\u003E npm run build --workspace backend \u0026\u0026 npm run build --workspace frontend\r\n\r\n\r\n\u003E @wardrobex/backend@0.1.0 build\r\n\u003E tsc -p tsconfig.json\r\n\r\n\r\n\u003E frontend@0.0.0 build\r\n\u003E tsc -b \u0026\u0026 vite build\r\n\r\n\u001B[36mvite v8.4.0 \u001B[32mbuilding client environment for production...\u001B[36m\u001B[39m\r\ntransforming...\r\n\u2713 2414 modules transformed.\r\nrendering chunks...\r\ncomputing gzip size...\r\ndist/index.html                           0.62 kB \u2502 gzip:   0.37 kB\r\ndist/assets/AnalyticsPage-DC6qQbNE.css    5.00 kB \u2502 gzip:   1.40 kB\r\ndist/assets/index-CFyDh9Cb.css           69.79 kB \u2502 gzip:  14.29 kB\r\ndist/assets/AnalyticsPage-Wflh-GLu.js   444.31 kB \u2502 gzip: 125.13 kB\r\ndist/assets/index-CYs8UwPV.js           495.27 kB \u2502 gzip: 153.45 kB\r\n\r\n\u001B[32m\u2713 built in 1.71s\u001B[39m\r\n",
+        "durationMs": 19446
       },
       {
         "name": "lint-passes",
@@ -32,7 +32,7 @@
         "skippedReason": null,
         "exitCode": 0,
         "outputSample": "\r\n\u003E wardrobex@0.1.0 lint\r\n\u003E npm run lint --workspace backend \u0026\u0026 npm run lint --workspace frontend\r\n\r\n\r\n\u003E @wardrobex/backend@0.1.0 lint\r\n\u003E eslint src\r\n\r\n\r\n\u003E frontend@0.0.0 lint\r\n\u003E eslint src\r\n\r\n",
-        "durationMs": 16704
+        "durationMs": 19292
       },
       {
         "name": "tests-pass",
@@ -43,13 +43,13 @@
         "skipped": false,
         "skippedReason": null,
         "exitCode": 0,
-        "outputSample": "\r\n\u003E wardrobex@0.1.0 test\r\n\u003E vitest run\r\n\r\n\r\n RUN  v5.1.2 C:/Users/ADMIN/Desktop/WardrobeX\r\n\r\n\r\n Test Files  24 passed (24)\r\n      Tests  59 passed (59)\r\n   Start at  21:55:16\r\n   Duration  19.02s (import 52%, environment 34%, tests 9%, transform 5%)\r\n\r\n    Isolate  24 workers spawned \u00B7 ~3.20s startup each (spawn \u002B environment, per file)\r\n             at least ~1.92s faster with isolate: false \u2014 reuses workers across files instead of one per file\r\n\r\n",
-        "durationMs": 20526,
+        "outputSample": "\r\n\u003E wardrobex@0.1.0 test\r\n\u003E vitest run\r\n\r\n\r\n RUN  v5.1.2 C:/Users/ADMIN/Desktop/WardrobeX\r\n\r\n\r\n Test Files  26 passed (26)\r\n      Tests  64 passed (64)\r\n   Start at  22:23:47\r\n   Duration  15.71s (import 48%, environment 37%, tests 11%, transform 3%)\r\n\r\n    Isolate  26 workers spawned \u00B7 ~3.11s startup each (spawn \u002B environment, per file)\r\n             at least ~2.28s faster with isolate: false \u2014 reuses workers across files instead of one per file\r\n\r\n",
+        "durationMs": 17600,
         "testResults": {
           "testFramework": "vitest",
           "runnerDetectedFrom": "package_json",
-          "testsTotal": 59,
-          "testsPassed": 59,
+          "testsTotal": 64,
+          "testsPassed": 64,
           "testsFailed": 0,
           "testsSkipped": 0,
           "parseFailed": false
@@ -64,8 +64,8 @@
         "skipped": false,
         "skippedReason": null,
         "exitCode": null,
-        "outputSample": "HTTP 200\n\u003C!doctype html\u003E\n\u003Chtml lang=\u0022en\u0022\u003E\n  \u003Chead\u003E\n    \u003Cscript type=\u0022module\u0022\u003Eimport { injectIntoGlobalHook } from \u0022/@react-refresh\u0022;\ninjectIntoGlobalHook(window);\nwindow.$RefreshReg$ = () =\u003E {};\nwindow.$RefreshSig$ = () =\u003E (type) =\u003E type;\u003C/script\u003E\n\n    \u003Cscript type=\u0022module\u0022 src=\u0022/@vite/client\u0022\u003E\u003C/script\u003E\n\n    \u003Cmeta charset=\u0022UTF-8\u0022 /\u003E\n    \u003Cmeta name=\u0022viewport\u0022 content=\u0022width=device-width, initial-scale=1.0\u0022 /\u003E\n    \u003Cmeta\n      name=\u0022description\u0022\n      content=\u0022WardrobeX helps you rediscover your closet and find more ways to wear what you already own.\u0022\n    /\u003E\n    \u003Cmeta name=\u0022theme-color\u0022 content=\u0022#faf9f6\u0022 /\u003E\n    \u003Ctitle\u003EWardrobeX \u2014 Your closet, reconsidered\u003C/title\u003E\n  \u003C/head\u003E\n  \u003Cbody\u003E\n    \u003Cdiv id=\u0022root\u0022\u003E\u003C/div\u003E\n    \u003Cscript type=\u0022module\u0022 src=\u0022/src/main.tsx\u0022\u003E\u003C/script\u003E\n  \u003C/body\u003E\n\u003C/html\u003E\n\n--- server output ---\n\r\n\u003E frontend@0.0.0 dev\r\n\u003E vite\r\n\r\n\r\n  \u001B[32m\u001B[1mVITE\u001B[22m v8.4.0\u001B[39m  \u001B[2mready in \u001B[0m\u001B[1m851\u001B[22m\u001B[2m\u001B[0m ms\u001B[22m\r\n\r\n  \u001B[32m\u279C\u001B[39m  \u001B[1mLocal\u001B[22m:   \u001B[36mhttp://localhost:\u001B[1m5173\u001B[22m/\u001B[39m\r\n\u001B[2m  \u001B[32m\u279C\u001B[39m  \u001B[1mNetwork\u001B[22m\u001B[2m: use \u001B[22m\u001B[1m--host\u001B[22m\u001B[2m to expose\u001B[22m\r\n",
-        "durationMs": 2180
+        "outputSample": "HTTP 200\n\u003C!doctype html\u003E\n\u003Chtml lang=\u0022en\u0022\u003E\n  \u003Chead\u003E\n    \u003Cscript type=\u0022module\u0022\u003Eimport { injectIntoGlobalHook } from \u0022/@react-refresh\u0022;\ninjectIntoGlobalHook(window);\nwindow.$RefreshReg$ = () =\u003E {};\nwindow.$RefreshSig$ = () =\u003E (type) =\u003E type;\u003C/script\u003E\n\n    \u003Cscript type=\u0022module\u0022 src=\u0022/@vite/client\u0022\u003E\u003C/script\u003E\n\n    \u003Cmeta charset=\u0022UTF-8\u0022 /\u003E\n    \u003Cmeta name=\u0022viewport\u0022 content=\u0022width=device-width, initial-scale=1.0\u0022 /\u003E\n    \u003Cmeta\n      name=\u0022description\u0022\n      content=\u0022WardrobeX helps you rediscover your closet and find more ways to wear what you already own.\u0022\n    /\u003E\n    \u003Cmeta name=\u0022theme-color\u0022 content=\u0022#faf9f6\u0022 /\u003E\n    \u003Ctitle\u003EWardrobeX \u2014 Your closet, reconsidered\u003C/title\u003E\n  \u003C/head\u003E\n  \u003Cbody\u003E\n    \u003Cdiv id=\u0022root\u0022\u003E\u003C/div\u003E\n    \u003Cscript type=\u0022module\u0022 src=\u0022/src/main.tsx\u0022\u003E\u003C/script\u003E\n  \u003C/body\u003E\n\u003C/html\u003E\n\n--- server output ---\n\r\n\u003E frontend@0.0.0 dev\r\n\u003E vite\r\n\r\n\r\n  \u001B[32m\u001B[1mVITE\u001B[22m v8.4.0\u001B[39m  \u001B[2mready in \u001B[0m\u001B[1m874\u001B[22m\u001B[2m\u001B[0m ms\u001B[22m\r\n\r\n  \u001B[32m\u279C\u001B[39m  \u001B[1mLocal\u001B[22m:   \u001B[36mhttp://localhost:\u001B[1m5173\u001B[22m/\u001B[39m\r\n\u001B[2m  \u001B[32m\u279C\u001B[39m  \u001B[1mNetwork\u001B[22m\u001B[2m: use \u001B[22m\u001B[1m--host\u001B[22m\u001B[2m to expose\u001B[22m\r\n",
+        "durationMs": 2346
       },
       {
         "name": "health-endpoint-with-mongodb-200",
@@ -77,7 +77,7 @@
         "skippedReason": null,
         "exitCode": null,
         "outputSample": "HTTP 200\n{\u0022success\u0022:true,\u0022data\u0022:{\u0022status\u0022:\u0022ok\u0022,\u0022service\u0022:\u0022wardrobex-api\u0022,\u0022database\u0022:\u0022connected\u0022}}\n--- server output ---\n\r\n\u003E @wardrobex/backend@0.1.0 dev\r\n\u003E tsx watch src/server.ts\r\n\r\nConnected to MongoDB.\r\nWardrobeX API listening on http://localhost:4000\r\n",
-        "durationMs": 4104
+        "durationMs": 5987
       }
     ],
     "executions": [

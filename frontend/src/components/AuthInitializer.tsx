@@ -1,4 +1,5 @@
 import axios from 'axios'
+import { useQueryClient } from '@tanstack/react-query'
 import { useEffect } from 'react'
 import type { ReactNode } from 'react'
 import { useAuthStore } from '../store/authStore'
@@ -6,6 +7,7 @@ import { refreshSession } from '../services/auth'
 import { getApiErrorMessage } from '../utils/apiError'
 
 export function AuthInitializer({ children }: { children: ReactNode }) {
+  const queryClient = useQueryClient()
   const retryCount = useAuthStore((state) => state.retryCount)
   const setSession = useAuthStore((state) => state.setSession)
   const setReady = useAuthStore((state) => state.setReady)
@@ -18,8 +20,16 @@ export function AuthInitializer({ children }: { children: ReactNode }) {
     void refreshSession()
       .then((session) => {
         if (active) {
-          if (session) setSession(session.user, session.accessToken)
-          else clearSession()
+          if (session) {
+            const currentUserId = useAuthStore.getState().user?.id
+            if (currentUserId && currentUserId !== session.user.id) {
+              queryClient.clear()
+            }
+            setSession(session.user, session.accessToken)
+          } else {
+            queryClient.clear()
+            clearSession()
+          }
         }
       })
       .catch((error: unknown) => {
@@ -37,17 +47,18 @@ export function AuthInitializer({ children }: { children: ReactNode }) {
     return () => {
       active = false
     }
-  }, [retryCount, setError, setReady, setSession, clearSession])
+  }, [retryCount, setError, setReady, setSession, clearSession, queryClient])
 
   useEffect(() => {
     function clearExpiredSession() {
+      queryClient.clear()
       clearSession()
       setReady(true)
     }
     window.addEventListener('wardrobex:session-expired', clearExpiredSession)
     return () =>
       window.removeEventListener('wardrobex:session-expired', clearExpiredSession)
-  }, [clearSession, setReady])
+  }, [clearSession, setReady, queryClient])
 
   return children
 }
