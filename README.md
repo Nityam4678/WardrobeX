@@ -206,3 +206,7 @@ npm run format:check
 | `AMAZON_CREATORS_TOKEN_REGION`  | Backend     | Credential token region (`EU`, `NA`, or `FE`); defaults to `EU` for India.           |
 
 The API waits for MongoDB before listening and exits with an explicit error if it cannot connect. Production requires non-development JWT secrets. Never commit real secrets; local `.env` files are ignored by Git.
+
+
+## Made by 
+Nityam Pal
